@@ -24,5 +24,6 @@ jobs:
       - run: uv sync --locked
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync pytest
       - run: uv build --no-sources
       - run: uv run --isolated --no-project --with "$(find dist -name '*.whl' -print -quit)" sciregress --version
