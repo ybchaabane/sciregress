@@ -1,0 +1,83 @@
+import json
+import os
+import subprocess
+import sys
+
+from sciregress import read_report, run
+from sciregress.cli import main
+
+
+def _config(tmp_path, candidate, *, mode="exact"):
+    path = tmp_path / "case.toml"
+    reference = "from pathlib import Path; Path('result').write_text('reference')"
+    comparison = '[comparison]\nmode = "none"'
+    if mode != "none":
+        comparison = '[comparison]\nmode = "exact"\npaths = ["result"]'
+    path.write_text(
+        f"version = 1\n[reference]\nargv = {json.dumps([sys.executable, '-c', reference])}\n"
+        f"[candidate]\nargv = {json.dumps([sys.executable, '-c', candidate])}\n"
+        "[timing]\npairs = 5\nwarmup_pairs = 1\nslowdown_budget = 10\n" + comparison
+    )
+    return path
+
+
+def test_replays_saved_output_mismatch_through_cli(tmp_path, capsys):
+    config = _config(
+        tmp_path, "from pathlib import Path; Path('result').write_text('wrong')"
+    )
+
+    assert main(["run", str(config)]) == 1
+
+    (directory,) = (tmp_path / "runs").iterdir()
+    report = read_report(directory)
+    assert report["status"] == "failed"
+    assert report["comparison"]["status"] == "mismatch"
+    assert len(report["comparison"]["pairs"]) == 5
+    assert len(report["timing"]["ratios"]) == 5
+    assert len(report["attempts"]) == 12
+    assert sum(item["phase"] == "warmup" for item in report["attempts"]) == 2
+    assert (directory / "timed/1/candidate/work/result").read_text() == "wrong"
+    capsys.readouterr()
+    assert main(["report", str(directory), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == report
+
+
+def test_timing_only_can_pass_and_reports_comparison_skipped(tmp_path):
+    result = run(_config(tmp_path, "pass", mode="none"))
+
+    assert result.exit_code == 0
+    assert result.report["comparison"]["status"] == "skipped"
+    assert read_report(result.directory)["status"] == "passed"
+
+
+def test_child_error_stops_run_and_retains_logs(tmp_path):
+    config = _config(
+        tmp_path, "import sys; print('diagnostic', file=sys.stderr); sys.exit(9)"
+    )
+    result = run(config)
+    report = read_report(result.directory)
+
+    assert result.exit_code == 3
+    assert report["timing"] is None
+    assert len(report["attempts"]) <= 2
+    failed = report["attempts"][-1]
+    assert failed["returncode"] == 9
+    assert (
+        result.directory / failed["directory"] / "stderr.log"
+    ).read_text() == "diagnostic\n"
+
+
+def test_real_cli_returns_error_for_bad_config(tmp_path):
+    config = tmp_path / "version.toml"
+    config.write_text("version = 9")
+    environment = os.environ.copy()
+    result = subprocess.run(
+        ["sciregress", "run", str(config)],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 3
+    assert "version must be 1" in result.stderr
+    assert not (tmp_path / "runs").exists()
