@@ -21,7 +21,7 @@ jobs:
           version: "0.14.0"
           python-version: ${{ matrix.python }}
           require-checksums: true
-      - run: uv sync --locked
+      - run: uv sync --locked --all-extras
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync pytest
