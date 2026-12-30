@@ -69,3 +69,26 @@ def test_launch_failure_has_an_error_result(tmp_path):
     assert result.status == "launch_error"
     assert result.returncode is None
     assert (tmp_path / "stderr.log").exists()
+
+
+def test_successful_timing_does_not_poll_wait(tmp_path, monkeypatch):
+    import subprocess
+
+    waits = []
+    wait = subprocess.Popen.wait
+
+    def record(process, timeout=None):
+        waits.append(timeout)
+        return wait(process, timeout=timeout)
+
+    monkeypatch.setattr(subprocess.Popen, "wait", record)
+    result = execute(
+        (sys.executable, "-c", "pass"),
+        cwd=tmp_path,
+        logs=tmp_path,
+        env={},
+        timeout_seconds=5,
+    )
+
+    assert result.status == "ok"
+    assert waits == [None]

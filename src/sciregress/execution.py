@@ -3,6 +3,7 @@
 import os
 import signal
 import subprocess
+import threading
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -78,17 +79,20 @@ def execute(
                 "launch_error", time.monotonic_ns() - started, None, str(error)
             )
 
+        completed: list[tuple[int, int]] = []
+
+        def wait() -> None:
+            # An untimed wait avoids subprocess's timeout polling in the measurement.
+            returncode = process.wait()
+            completed.append((returncode, time.monotonic_ns()))
+
+        waiter = threading.Thread(target=wait, daemon=True)
         try:
-            returncode = process.wait(timeout=timeout_seconds)
-        except subprocess.TimeoutExpired:
-            elapsed = time.monotonic_ns() - started
-            _stop_group(process, grace_seconds)
-            return Execution(
-                "timeout",
-                elapsed,
-                process.returncode,
-                f"Exceeded {timeout_seconds:g} s",
+            waiter.start()
+            remaining = max(
+                0.0, timeout_seconds - (time.monotonic_ns() - started) / 1e9
             )
+            waiter.join(remaining)
         except KeyboardInterrupt:
             elapsed = time.monotonic_ns() - started
             _stop_group(process, grace_seconds)
@@ -99,7 +103,17 @@ def execute(
                 "Interrupted during execution",
             )
 
-        elapsed = time.monotonic_ns() - started
+        finished = completed[0] if completed else None
+        elapsed = (finished[1] if finished else time.monotonic_ns()) - started
+        if finished is None or elapsed / 1e9 > timeout_seconds:
+            _stop_group(process, grace_seconds)
+            return Execution(
+                "timeout",
+                elapsed,
+                process.returncode,
+                f"Exceeded {timeout_seconds:g} s",
+            )
+        returncode = finished[0]
         if _group_exists(process.pid):
             _stop_group(process, grace_seconds)
             return Execution(
