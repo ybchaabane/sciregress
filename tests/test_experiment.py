@@ -32,6 +32,7 @@ def test_replays_saved_output_mismatch_through_cli(tmp_path, capsys):
     report = read_report(directory)
     assert report["status"] == "failed"
     assert report["comparison"]["status"] == "mismatch"
+    assert report["comparison"]["policy"]["paths"] == ["result"]
     assert len(report["comparison"]["pairs"]) == 5
     assert len(report["timing"]["ratios"]) == 5
     assert len(report["attempts"]) == 12

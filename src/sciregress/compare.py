@@ -98,14 +98,24 @@ def _array(left, right, policy: Comparison, np) -> dict:
     working_type = np.clongdouble if left.dtype.kind == "c" else np.longdouble
     reference = left[~left_nan].astype(working_type, copy=False)
     candidate = right[~right_nan].astype(working_type, copy=False)
-    # Scale all terms together before subtracting so opposite large values remain comparable.
-    scale = np.maximum(np.abs(reference), np.abs(candidate))
-    scale = np.maximum(scale, max(policy.atol, 1))
     with np.errstate(over="ignore", under="ignore", invalid="ignore"):
-        delta = np.abs(candidate / scale - reference / scale)
-        tolerance = policy.atol / scale + policy.rtol * (np.abs(reference) / scale)
-        mismatches = int(np.count_nonzero(~(delta <= tolerance)))
-        largest = float(np.max(np.abs(candidate - reference), initial=0))
+        delta = np.abs(candidate - reference)
+        tolerance = policy.atol + policy.rtol * np.abs(reference)
+        close = delta <= tolerance
+        largest = float(np.max(delta, initial=0))
+        overflow = ~np.isfinite(delta) | ~np.isfinite(tolerance)
+        if overflow.any():
+            old, new = reference[overflow], candidate[overflow]
+            # Scale the components only when direct arithmetic left the finite range.
+            scale = np.maximum.reduce(
+                (np.abs(old.real), np.abs(new.real), np.abs(old.imag), np.abs(new.imag))
+            )
+            scale = np.maximum(scale, max(policy.atol, 1))
+            old, new = old / scale, new / scale
+            close[overflow] = np.abs(
+                new - old
+            ) <= policy.atol / scale + policy.rtol * np.abs(old)
+        mismatches = int(np.count_nonzero(~close))
     return {
         "status": "different" if mismatches else "match",
         "mismatches": mismatches,

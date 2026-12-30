@@ -101,6 +101,13 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
         "timing": None,
         "comparison": {
             "mode": config.comparison.mode,
+            "policy": {
+                "paths": [path.as_posix() for path in config.comparison.paths],
+                "argv": config.comparison.argv,
+                "atol": config.comparison.atol,
+                "rtol": config.comparison.rtol,
+                "allow_matching_nan": config.comparison.allow_matching_nan,
+            },
             "status": "not_run",
             "pairs": [],
         },

@@ -79,3 +79,15 @@ def test_npz_checks_structure_and_does_not_allow_object_arrays(compare_pair):
     np.savez(reference / "result.npz", values=np.asarray([object()], dtype=object))
     np.savez(candidate / "result.npz", values=np.asarray([object()], dtype=object))
     assert run(policy).details[0]["status"] == "unreadable_output"
+
+
+def test_npz_compares_extreme_finite_values_without_overflow(compare_pair):
+    np = pytest.importorskip("numpy")
+    reference, candidate, run = compare_pair
+    maximum = np.finfo(np.longdouble).max
+    np.savez(reference / "result.npz", value=np.array([maximum], dtype=np.longdouble))
+    np.savez(candidate / "result.npz", value=np.array([-maximum], dtype=np.longdouble))
+    paths = (Path("result.npz"),)
+
+    assert run(Comparison("npz", paths, rtol=1.5)).status == "mismatch"
+    assert run(Comparison("npz", paths, rtol=2.0)).status == "match"
