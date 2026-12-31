@@ -44,6 +44,81 @@ Select one `[comparison]` mode:
   other exit or execution failure means validator error.
 - `none` explicitly requests timing only.
 
+## Application metrics and explicit gates
+
+Each arm may set one metric source. The runner reads or extracts metrics
+after the timed commands have finished. Warm-ups are excluded.
+
+- `metrics_path` names a JSON file relative to the arm's fresh work directory.
+- `metrics_extractor` is an argument array with optional `{config_dir}`
+  placeholders. Sciregress appends the absolute work directory and a fresh
+  destination JSON path, in that order. The extractor runs in its own artifact
+  directory with the inherited environment and the same per-command timeout.
+  Its logs and the emitted JSON, if any, are preserved.
+
+Both sources use this version 1 format:
+
+```json
+{
+  "version": 1,
+  "metrics": {
+    "setup": {"value": 0.28, "unit": "s"},
+    "compute": {"value": 1.87, "unit": "s", "description": "Maximum rank duration of the solver loop"},
+    "shutdown": {"value": 0.11, "unit": "s"}
+  }
+}
+```
+
+Names are application-defined. Sciregress reserves `wall_time`. Values must
+be finite numbers, and units must be nonempty strings. A metric can carry an
+optional description such as its phase boundaries or MPI rank reduction.
+The application defines the clock, boundaries and aggregation. Sciregress
+does not derive phase times by subtraction or require them to add to wall
+time. Ungated values remain available in the JSON as diagnostics.
+
+For example, set `metrics_path = "metrics.json"` in the reference table and
+`metrics_extractor = ["python3", "{config_dir}/extract_metrics.py"]` in the
+candidate table. The following gates require both command wall time and the
+application's compute metric to meet their respective budgets:
+
+```toml
+[[metrics.gate]]
+name = "wall_time"
+direction = "lower"
+budget = 0.05
+
+[[metrics.gate]]
+name = "compute"
+direction = "lower"
+budget = 0.03
+```
+
+The explicit gates replace the default wall-time gate. When using them, omit
+`timing.slowdown_budget`. Include `wall_time` explicitly to gate it. Its
+direction is always `lower`. For an application metric, both arms need a
+source and each measured pair needs positive values with the same unit
+across the entire experiment. A missing or invalid required value gives
+exit 3. Source failures for diagnostics alone appear in the report.
+
+Ratios always put candidate over reference. For `lower`, the budget boundary
+is `1 + budget`. For `higher`, it is `1 - budget`, with a budget below 1.
+For example, a 5% throughput loss puts the boundary at 0.95 when higher is
+better. Sciregress uses Holm adjustment across required gates separately
+for regression and within-budget decisions. An operational or validator
+error takes precedence, then a confirmed regression or output mismatch,
+then unresolved evidence. A pass requires every gate to be within budget
+and the selected output checks to pass or be explicitly skipped.
+
+`sciregress validate` warns if the planned pair count is too small to
+resolve the gates even with unanimous evidence. Four required gates need
+at least seven pairs at the default 5% significance threshold. Noisy
+workloads can need more pairs.
+
+In reports with explicit gates the top-level `timing` field still describes
+wall time. Use `metrics.gate_status` for the combined performance outcome
+and `metrics.verdicts` for the adjusted evidence per metric. The
+`metrics.pairs` array records the application values and extractor outcomes.
+
 ## Reading timing evidence
 
 Sciregress compares candidate/reference wall-time ratios. Wall time includes
