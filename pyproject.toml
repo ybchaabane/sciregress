@@ -26,6 +26,8 @@ classifiers = [
 numpy = ["numpy>=1.26"]
 hdf5 = ["h5py>=3.16"]
 adios2 = ["adios2>=2.13.0.3000"]
+xdmf = ["defusedxml>=0.7.1", "h5py>=3.16"]
+netcdf = ["netCDF4>=1.7.4"]
 
 [project.scripts]
 sciregress = "sciregress.cli:main"

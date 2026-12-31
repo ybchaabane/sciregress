@@ -48,6 +48,34 @@ def _compare_datasets(left, right, policy, np):
     )
 
 
+def compare_dataset_pair(
+    left, right, reference_name, candidate_name, policy, h5py, np, *, dimensions=None
+):
+    first, second = (
+        _dataset(left, reference_name, h5py),
+        _dataset(right, candidate_name, h5py),
+    )
+    if first is None or second is None:
+        missing = [
+            arm
+            for arm, dataset in (("reference", first), ("candidate", second))
+            if dataset is None
+        ]
+        return {"status": "missing_dataset", "missing_in": missing}
+    if dimensions is not None:
+        for arm, dataset in (("reference", first), ("candidate", second)):
+            if dataset.shape != dimensions and not (
+                dataset.shape == () and dimensions == (1,)
+            ):
+                return {
+                    "status": "dimension_mismatch",
+                    "arm": arm,
+                    "declared": dimensions,
+                    "actual": dataset.shape,
+                }
+    return _compare_datasets(first, second, policy, np)
+
+
 def compare_hdf5(reference: Path, candidate: Path, policy: Comparison) -> list[dict]:
     import h5py
     import numpy as np
@@ -56,16 +84,9 @@ def compare_hdf5(reference: Path, candidate: Path, policy: Comparison) -> list[d
     with h5py.File(reference, "r") as left, h5py.File(candidate, "r") as right:
         for name in policy.datasets:
             try:
-                first, second = _dataset(left, name, h5py), _dataset(right, name, h5py)
-                if first is None or second is None:
-                    missing = []
-                    if first is None:
-                        missing.append("reference")
-                    if second is None:
-                        missing.append("candidate")
-                    outcome = {"status": "missing_dataset", "missing_in": missing}
-                else:
-                    outcome = _compare_datasets(first, second, policy, np)
+                outcome = compare_dataset_pair(
+                    left, right, name, name, policy, h5py, np
+                )
             except (OSError, RuntimeError, TypeError, ValueError) as error:
                 outcome = {"status": "unreadable_dataset", "detail": str(error)}
             details.append({"dataset": name, **outcome})

@@ -120,6 +120,8 @@ def render(report: dict) -> str:
             location += f" ({member})"
         if "step" in details:
             location += f", archive step {details['step']}"
+        if field := details.get("field"):
+            location += f", {field}"
         lines += [
             f"{'Output check error' if pair['status'] == 'error' else 'First failing output check'} "
             f"— timed pair {pair['pair']}, {location}: {details.get('status', pair['status'])}",

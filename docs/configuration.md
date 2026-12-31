@@ -134,6 +134,60 @@ Python bindings. Availability of the optional dependency depends on the
 target Python and platform. An external validator can be used where a
 supported binding cannot be installed.
 
+## XDMF sidecars
+
+Install `sciregress[xdmf]` to compare a sidecar and the datasets it
+describes in one check:
+
+```toml
+[[comparison.check]]
+name = "visualization"
+mode = "xdmf"
+path = "visual/mesh.xmf"
+atol = 1e-10
+rtol = 1e-6
+```
+
+The reader compares the XML structure, attributes and normalized inline
+data. Mesh topology, time and field metadata participate in the comparison.
+For a direct HDF DataItem such as `../fields.h5:/electric`, the filename is
+relative to the sidecar and must resolve inside that arm's work directory.
+Sciregress compares the datasets referenced at corresponding XML
+locations, so the two arms can use different HDF5 filenames or dataset
+paths. Declared dimensions, when present, are checked against the data.
+Referenced arrays use the HDF5 numeric comparison policy.
+
+This mode covers direct local HDF links and inline XML data. XInclude,
+XPath references, HyperSlab and function DataItems, and raw binary data
+require an external validator. XML formatting whitespace and HDF
+reference strings are normalized independently of their contents.
+Use an additional exact check if you require byte-identical sidecars.
+
+## NetCDF variables
+
+Install `sciregress[netcdf]` to compare selected numeric variables in local
+NetCDF files. Root variable names may omit the leading slash. Grouped
+variables use paths such as `/fields/temperature`.
+
+```toml
+[[comparison.check]]
+name = "temperature"
+mode = "netcdf"
+path = "results.nc"
+variables = ["/fields/temperature", "/time"]
+atol = 1e-8
+rtol = 1e-6
+```
+
+The reader uses the NetCDF bindings to decode packed values and missing
+values. It compares matching shapes, dimension names and order, decoded
+dtypes, units and calendars. It requires the same missing-value mask in
+each arm and applies the numeric tolerance and NaN policy only to the
+remaining values. Packing and storage layout can differ when the decoded
+variables agree. Include coordinate variables such as `/time` explicitly
+when their values should also be checked. Variable-length, compound,
+enum, string and empty variables are outside the native reader's scope.
+
 ## Application metrics and explicit gates
 
 Each arm may set one metric source. The runner reads or extracts metrics

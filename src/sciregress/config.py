@@ -212,6 +212,8 @@ def _comparison(value: object) -> Comparison:
         "external": {"argv"},
         "hdf5": {"path", "datasets", "atol", "rtol", "allow_matching_nan"},
         "adios2": {"path", "variables", "steps", "atol", "rtol", "allow_matching_nan"},
+        "xdmf": {"path", "atol", "rtol", "allow_matching_nan"},
+        "netcdf": {"path", "variables", "atol", "rtol", "allow_matching_nan"},
     }
     if not isinstance(value, dict) or not isinstance(value.get("mode"), str):
         raise ConfigError("comparison.mode is required; use 'none' for timing only")
@@ -225,7 +227,9 @@ def _comparison(value: object) -> Comparison:
         return Comparison(mode)
 
     raw_paths = (
-        [table.get("path")] if mode in {"hdf5", "adios2"} else table.get("paths")
+        [table.get("path")]
+        if mode in {"hdf5", "adios2", "xdmf", "netcdf"}
+        else table.get("paths")
     )
     paths = tuple(Path(item) for item in _strings(raw_paths, "comparison output paths"))
     if any(
@@ -255,7 +259,18 @@ def _comparison(value: object) -> Comparison:
             raise ConfigError(
                 "comparison.datasets must contain unique absolute HDF5 dataset paths"
             )
-    if mode == "adios2":
+    if mode == "netcdf":
+        names = _strings(table.get("variables"), "comparison.variables")
+        variables = tuple("/" + name.removeprefix("/") for name in names)
+        if len(set(variables)) != len(variables) or any(
+            part in {"", ".", ".."}
+            for name in variables
+            for part in name[1:].split("/")
+        ):
+            raise ConfigError(
+                "comparison.variables must contain unique NetCDF variable paths"
+            )
+    elif mode == "adios2":
         variables = _strings(table.get("variables"), "comparison.variables")
         if len(set(variables)) != len(variables) or any(not name for name in variables):
             raise ConfigError(

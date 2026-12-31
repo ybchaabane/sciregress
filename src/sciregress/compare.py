@@ -9,7 +9,9 @@ from .adios_bp import compare_bp5
 from .config import Comparison, ConfigError
 from .execution import execute
 from .hdf5 import compare_hdf5
+from .netcdf import compare_netcdf
 from .numeric import compare_array
+from .xdmf import compare_xdmf
 
 
 @dataclass(frozen=True)
@@ -19,12 +21,19 @@ class Check:
 
 
 def check_available(policy: Comparison) -> None:
-    if policy.mode == "npz" and find_spec("numpy") is None:
-        raise ConfigError("npz comparison requires the sciregress[numpy] extra")
-    if policy.mode == "hdf5" and find_spec("h5py") is None:
-        raise ConfigError("hdf5 comparison requires the sciregress[hdf5] extra")
-    if policy.mode == "adios2" and find_spec("adios2") is None:
-        raise ConfigError("adios2 comparison requires the sciregress[adios2] extra")
+    dependencies = {
+        "npz": ("numpy", ("numpy",)),
+        "hdf5": ("hdf5", ("h5py",)),
+        "adios2": ("adios2", ("adios2",)),
+        "xdmf": ("xdmf", ("h5py", "defusedxml")),
+        "netcdf": ("netcdf", ("netCDF4",)),
+    }
+    if policy.mode in dependencies:
+        extra, modules = dependencies[policy.mode]
+        if any(find_spec(module) is None for module in modules):
+            raise ConfigError(
+                f"{policy.mode} comparison requires the sciregress[{extra}] extra"
+            )
 
 
 def _output(directory: Path, path: Path, *, archive: bool = False) -> Path:
@@ -107,7 +116,12 @@ def compare(
         )
         return Check(verdict, [{"status": result.status, "detail": result.detail}])
 
-    if policy.mode in {"hdf5", "adios2"}:
+    native_readers = {
+        "hdf5": compare_hdf5,
+        "adios2": compare_bp5,
+        "netcdf": compare_netcdf,
+    }
+    if policy.mode in native_readers or policy.mode == "xdmf":
         (path,) = policy.paths
         try:
             archive = policy.mode == "adios2"
@@ -115,8 +129,10 @@ def compare(
                 _output(directory, path, archive=archive)
                 for directory in (reference, candidate)
             )
-            comparator = compare_bp5 if archive else compare_hdf5
-            details = comparator(left, right, policy)
+            if policy.mode == "xdmf":
+                details = compare_xdmf(left, right, policy, (reference, candidate))
+            else:
+                details = native_readers[policy.mode](left, right, policy)
         except (ImportError, OSError, RuntimeError, TypeError, ValueError) as error:
             return Check(
                 "error",

@@ -84,18 +84,34 @@ def _selections(shape, limit):
     yield from visit(0, ())
 
 
-def compare_tiles(shape, dtype, reference, candidate, policy, np):
+def _compare_masked(left, right, policy, np):
+    left = np.ma.asarray(left)
+    right = np.ma.asarray(right)
+    left_mask, right_mask = np.ma.getmaskarray(left), np.ma.getmaskarray(right)
+    if not np.array_equal(left_mask, right_mask):
+        return {"status": "missing_mask_mismatch"}
+    first = np.asarray(left.data, dtype=left.dtype.newbyteorder("="))
+    second = np.asarray(right.data, dtype=right.dtype.newbyteorder("="))
+    result = compare_array(first[~left_mask], second[~right_mask], policy, np)
+    result["missing"] = int(np.count_nonzero(left_mask))
+    return result
+
+
+def compare_tiles(shape, dtype, reference, candidate, policy, np, *, masked=False):
     """Compare matching logical selections without loading the complete array."""
     summary = {"status": "match", "mismatches": 0}
-    if dtype.kind in "fc":
-        summary.update(masked=0, max_absolute_error=0.0)
-    for selection in _selections(shape, TILE_BYTES // dtype.itemsize):
-        result = compare_array(
-            np.asarray(reference(selection), dtype=dtype),
-            np.asarray(candidate(selection), dtype=dtype),
-            policy,
-            np,
-        )
+    itemsize = max(dtype.itemsize, 16) if masked else dtype.itemsize
+    for selection in _selections(shape, TILE_BYTES // itemsize):
+        left, right = reference(selection), candidate(selection)
+        if masked:
+            result = _compare_masked(left, right, policy, np)
+        else:
+            result = compare_array(
+                np.asarray(left, dtype=dtype),
+                np.asarray(right, dtype=dtype),
+                policy,
+                np,
+            )
         status = result["status"]
         if status != "match":
             bounds = [[axis.start, axis.stop] for axis in selection]
@@ -104,9 +120,14 @@ def compare_tiles(shape, dtype, reference, candidate, policy, np):
                 return {**result, "first_failing_slice": bounds}
             summary["status"] = "different"
         summary["mismatches"] += result["mismatches"]
-        if "masked" in summary:
-            summary["masked"] += result["masked"]
-            peak, observed = summary["max_absolute_error"], result["max_absolute_error"]
+        for key in ("masked", "missing"):
+            if key in result:
+                summary[key] = summary.get(key, 0) + result[key]
+        if "max_absolute_error" in result:
+            peak, observed = (
+                summary.get("max_absolute_error", 0.0),
+                result["max_absolute_error"],
+            )
             summary["max_absolute_error"] = (
                 max(peak, observed)
                 if peak is not None and observed is not None
