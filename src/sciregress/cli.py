@@ -6,7 +6,7 @@ import signal
 import sys
 from importlib.metadata import version
 
-from .experiment import run
+from .experiment import run, validate_config
 from .reports import read_report, render
 
 
@@ -28,6 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     runner.add_argument(
         "--output", metavar="DIRECTORY", help="Root directory for run artifacts"
     )
+    validator = subcommands.add_parser(
+        "validate", help="Check an experiment configuration without running commands"
+    )
+    validator.add_argument("config")
     reporter = subcommands.add_parser(
         "report", help="Read a previously saved experiment"
     )
@@ -46,6 +50,15 @@ def main(argv: list[str] | None = None) -> int:
             print(render(result.report), end="")
             print(f"Artifacts: {result.directory}")
             return result.exit_code
+        if args.command == "validate":
+            config = validate_config(args.config)
+            print(f"Valid configuration: {config.source}")
+            print(f"Comparison mode: {config.comparison.mode}")
+            print(
+                f"Pairs: {config.timing.pairs} measured, "
+                f"{config.timing.warmup_pairs} warm-up"
+            )
+            return 0
         if args.command == "report":
             report = read_report(args.run_dir)
             print(

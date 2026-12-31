@@ -3,6 +3,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 from sciregress import read_report, run
 from sciregress.cli import main
 
@@ -76,12 +78,13 @@ def test_child_error_stops_run_and_retains_logs(tmp_path):
     )
 
 
-def test_real_cli_returns_error_for_bad_config(tmp_path):
+@pytest.mark.parametrize("command", ["run", "validate"])
+def test_real_cli_returns_error_for_bad_config(tmp_path, command):
     config = tmp_path / "version.toml"
     config.write_text("version = 9")
     environment = os.environ.copy()
     result = subprocess.run(
-        ["sciregress", "run", str(config)],
+        ["sciregress", command, str(config)],
         env=environment,
         capture_output=True,
         text=True,
@@ -89,4 +92,32 @@ def test_real_cli_returns_error_for_bad_config(tmp_path):
     )
     assert result.returncode == 3
     assert "version must be 1" in result.stderr
+    assert not (tmp_path / "runs").exists()
+
+
+def test_validate_reports_policy_without_launching_commands(tmp_path, capsys):
+    config = _config(tmp_path, "raise SystemExit(99)")
+    config.write_text(
+        config.read_text().replace(sys.executable, "/no-such-sciregress-test-command")
+    )
+
+    assert main(["validate", str(config)]) == 0
+    summary = capsys.readouterr().out
+    assert "Comparison mode: exact" in summary
+    assert "Pairs: 5 measured, 1 warm-up" in summary
+    assert not (tmp_path / "runs").exists()
+
+
+def test_validate_checks_optional_comparison_dependency(tmp_path, monkeypatch, capsys):
+    config = _config(tmp_path, "pass")
+    config.write_text(
+        config.read_text().replace(
+            'mode = "exact"\npaths = ["result"]',
+            'mode = "npz"\npaths = ["result.npz"]\natol = 0\nrtol = 0',
+        )
+    )
+    monkeypatch.setattr("sciregress.compare.find_spec", lambda name: None)
+
+    assert main(["validate", str(config)]) == 3
+    assert "requires the sciregress[numpy] extra" in capsys.readouterr().err
     assert not (tmp_path / "runs").exists()

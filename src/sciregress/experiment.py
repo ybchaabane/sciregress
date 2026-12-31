@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .compare import check_available, compare
-from .config import load_config
+from .config import Config, load_config
 from .execution import execute
 from .reports import VERSION, save
 from .timing import judge, plan_pairs
@@ -64,10 +64,16 @@ def _verdict(report: dict) -> None:
         report["status"] = "passed"
 
 
-def run(config_path: str | Path, *, output_root: str | Path | None = None) -> RunResult:
-    """Execute an experiment and return its saved report and CI exit code."""
+def validate_config(config_path: str | Path) -> Config:
+    """Check configuration and comparison dependencies without running commands."""
     config = load_config(config_path)
     check_available(config.comparison)
+    return config
+
+
+def run(config_path: str | Path, *, output_root: str | Path | None = None) -> RunResult:
+    """Execute an experiment and return its saved report and CI exit code."""
+    config = validate_config(config_path)
     config_dir = config.source.parent
     root = (
         Path(output_root).expanduser().resolve()
