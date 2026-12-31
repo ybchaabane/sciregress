@@ -1,0 +1,814 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sciregress:report:1",
+  "title": "Sciregress run report v1",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "inconclusive",
+        "error",
+        "running"
+      ]
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "config": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "controller_cpu_affinity": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "timing_policy": {
+      "type": "object",
+      "properties": {
+        "pairs": {
+          "type": "integer"
+        },
+        "warmup_pairs": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pairs",
+        "warmup_pairs"
+      ]
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/attempt"
+      }
+    },
+    "commands": {
+      "type": "object"
+    },
+    "plan": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "comparison": {
+      "$ref": "#/$defs/comparison"
+    },
+    "timing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/timing"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "metrics": {
+      "$ref": "#/$defs/metrics"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "retention": {
+          "type": "string"
+        },
+        "cleanup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cleanup"
+          }
+        }
+      },
+      "required": [
+        "retention",
+        "cleanup"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "detail",
+    "timing_policy",
+    "attempts",
+    "comparison",
+    "timing"
+  ],
+  "description": "Saved report envelope with optional runtime and provenance fields. Extra keys are allowed for backward-compatible extensions.",
+  "if": {
+    "not": {
+      "required": [
+        "metrics"
+      ],
+      "properties": {
+        "metrics": {
+          "properties": {
+            "gates": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "timing": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/timingEvidence"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "attempt": {
+      "type": "object",
+      "properties": {
+        "phase": {
+          "type": "string"
+        },
+        "pair": {
+          "type": "integer"
+        },
+        "arm": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "launch_error",
+            "interrupted",
+            "timeout",
+            "lingering_processes",
+            "failed",
+            "invalid_duration"
+          ]
+        },
+        "directory": {
+          "type": "string"
+        },
+        "elapsed_ns": {
+          "type": "integer"
+        },
+        "returncode": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "phase",
+        "status"
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "not": {
+              "const": "ok"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "directory"
+        ]
+      }
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "within_budget",
+            "regressed",
+            "inconclusive",
+            "informational"
+          ]
+        },
+        "median_ratio": {
+          "type": "number"
+        },
+        "ratios": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "threshold": {
+          "type": "number"
+        },
+        "above": {
+          "type": "integer"
+        },
+        "below": {
+          "type": "integer"
+        },
+        "on_boundary": {
+          "type": "integer"
+        },
+        "p_above": {
+          "type": "number"
+        },
+        "p_below": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "status",
+        "median_ratio"
+      ]
+    },
+    "timingEvidence": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/timing"
+        },
+        {
+          "properties": {
+            "status": {
+              "enum": [
+                "within_budget",
+                "regressed",
+                "inconclusive"
+              ]
+            }
+          },
+          "required": [
+            "threshold",
+            "above",
+            "below",
+            "on_boundary",
+            "p_above",
+            "p_below"
+          ]
+        }
+      ]
+    },
+    "detail": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "check": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "match",
+            "mismatch",
+            "skipped",
+            "error"
+          ]
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/detail"
+          }
+        }
+      },
+      "required": [
+        "status",
+        "details"
+      ]
+    },
+    "pair": {
+      "type": "object",
+      "properties": {
+        "pair": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "match",
+            "mismatch",
+            "skipped",
+            "error"
+          ]
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/detail"
+          }
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/check"
+          }
+        }
+      },
+      "required": [
+        "pair",
+        "status"
+      ]
+    },
+    "comparison": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "match",
+            "mismatch",
+            "skipped",
+            "error",
+            "not_run"
+          ]
+        },
+        "mode": {
+          "type": "string"
+        },
+        "policy": {
+          "type": "object"
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "pairs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pair"
+          }
+        },
+        "warmup_pairs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pair"
+          }
+        }
+      },
+      "required": [
+        "status",
+        "mode",
+        "pairs"
+      ],
+      "then": {
+        "properties": {
+          "pairs": {
+            "items": {
+              "required": [
+                "checks"
+              ]
+            }
+          },
+          "warmup_pairs": {
+            "items": {
+              "required": [
+                "checks"
+              ]
+            }
+          }
+        },
+        "required": [
+          "checks"
+        ]
+      },
+      "else": {
+        "properties": {
+          "pairs": {
+            "items": {
+              "required": [
+                "details"
+              ]
+            }
+          },
+          "warmup_pairs": {
+            "items": {
+              "required": [
+                "details"
+              ]
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "named"
+          }
+        }
+      }
+    },
+    "metricRecord": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "error": {
+          "type": "string"
+        },
+        "extractor": {
+          "type": "object"
+        }
+      }
+    },
+    "metricVerdict": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/timingEvidence"
+        },
+        "p_regression_adjusted": {
+          "type": "number"
+        },
+        "p_within_budget_adjusted": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "unit",
+        "evidence",
+        "p_regression_adjusted",
+        "p_within_budget_adjusted"
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "direction": {
+                "type": "string"
+              },
+              "budget": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "direction"
+            ]
+          }
+        },
+        "pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pair": {
+                "type": "integer"
+              },
+              "reference": {
+                "$ref": "#/$defs/metricRecord"
+              },
+              "candidate": {
+                "$ref": "#/$defs/metricRecord"
+              }
+            },
+            "required": [
+              "pair",
+              "reference",
+              "candidate"
+            ]
+          }
+        },
+        "gate_status": {
+          "enum": [
+            "within_budget",
+            "regressed",
+            "inconclusive",
+            "error",
+            null
+          ]
+        },
+        "verdicts": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/metricVerdict"
+          }
+        }
+      },
+      "required": [
+        "gates",
+        "pairs"
+      ],
+      "if": {
+        "properties": {
+          "gates": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "gate_status",
+          "verdicts"
+        ]
+      }
+    },
+    "cleanup": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "path"
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "error"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "detail"
+        ]
+      }
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer"
+        },
+        "mtime_ns": {
+          "type": "integer"
+        },
+        "device": {
+          "type": "integer"
+        },
+        "inode": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "arm": {
+      "type": "object",
+      "properties": {
+        "executable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "launcher": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "launcher_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_ranks": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "placement": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "arguments_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "staged_inputs": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/identity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "declared": {
+          "type": "object"
+        },
+        "detected": {
+          "type": "object",
+          "properties": {
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "config_git_head": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scheduler": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hardware": {
+              "type": "object",
+              "properties": {
+                "architecture": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cpu_model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "logical_cpus": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "controller_affinity": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "visible_drm_devices": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "software": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "environment": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "arms": {
+              "type": "object",
+              "properties": {
+                "reference": {
+                  "$ref": "#/$defs/arm"
+                },
+                "candidate": {
+                  "$ref": "#/$defs/arm"
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "version",
+        "declared",
+        "detected"
+      ]
+    }
+  }
+}

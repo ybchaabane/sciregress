@@ -7,6 +7,7 @@ import json
 import signal
 import sys
 from importlib.metadata import version
+from importlib.resources import files
 
 from .experiment import run, validate_config
 from .history import collect_history, render_history
@@ -67,6 +68,9 @@ def main(argv: list[str] | None = None) -> int:
     history.add_argument(
         "--json", action="store_true", help="Print the versioned history index"
     )
+    schemas = subcommands.add_parser("schema", help="Print a bundled JSON Schema")
+    schemas.add_argument("format", choices=("experiment", "report", "metrics"))
+    schemas.add_argument("--version", type=int, choices=(1,), default=1)
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
@@ -122,6 +126,12 @@ def main(argv: list[str] | None = None) -> int:
                 if args.json
                 else render_history(index).rstrip()
             )
+            return 0
+        if args.command == "schema":
+            resource = files("sciregress").joinpath(
+                "schemas", f"{args.format}-v{args.version}.json"
+            )
+            print(resource.read_text(encoding="utf-8"), end="")
             return 0
         report = read_report(args.run_dir)
         if args.html:

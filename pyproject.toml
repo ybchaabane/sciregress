@@ -43,7 +43,11 @@ Issues = "https://github.com/ybchaabane/sciregress/issues"
 Changelog = "https://github.com/ybchaabane/sciregress/blob/v0.1.0/CHANGELOG.md"
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = [
+    "jsonschema>=4.26.0",
+    "pytest",
+    "ruff",
+]
 
 [tool.uv.build-backend]
 source-include = ["README.md", "docs/**", "examples/**", "tests/**", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "uv.lock"]
