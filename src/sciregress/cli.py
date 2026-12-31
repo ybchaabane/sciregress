@@ -23,11 +23,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {version('sciregress')}"
     )
-    subcommands = parser.add_subparsers(dest="command")
+    subcommands = parser.add_subparsers(dest="command", required=True)
     runner = subcommands.add_parser("run", help="Execute a regression experiment")
     runner.add_argument("config")
     runner.add_argument(
-        "--output", metavar="DIRECTORY", help="Root directory for run artifacts"
+        "--output",
+        metavar="DIRECTORY",
+        help="Root for run artifacts (default: <config_dir>/runs)",
     )
     validator = subcommands.add_parser(
         "validate", help="Check an experiment configuration without running commands"
@@ -78,14 +80,9 @@ def main(argv: list[str] | None = None) -> int:
                         file=sys.stderr,
                     )
             return 0
-        if args.command == "report":
-            report = read_report(args.run_dir)
-            print(
-                json.dumps(report, indent=2) if args.json else render(report).rstrip()
-            )
-            return 0
+        report = read_report(args.run_dir)
+        print(json.dumps(report, indent=2) if args.json else render(report).rstrip())
+        return 0
     except (OSError, ValueError, KeyboardInterrupt) as error:
         print(f"sciregress: {error or 'Interrupted.'}", file=sys.stderr)
         return 3
-    parser.print_help()
-    return 0

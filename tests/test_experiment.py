@@ -121,3 +121,23 @@ def test_validate_checks_optional_comparison_dependency(tmp_path, monkeypatch, c
     assert main(["validate", str(config)]) == 3
     assert "requires the sciregress[numpy] extra" in capsys.readouterr().err
     assert not (tmp_path / "runs").exists()
+
+
+def test_missing_exact_artifact_is_an_operational_error(tmp_path):
+    result = run(_config(tmp_path, "pass"))
+
+    assert result.exit_code == 3
+    pair = result.report["comparison"]["pairs"][0]
+    assert pair["status"] == "error"
+    assert pair["details"][0]["status"] == "unreadable_output"
+
+
+def test_module_cli_requires_a_subcommand_and_documents_output_default():
+    command = [sys.executable, "-m", "sciregress"]
+    missing = subprocess.run(command, capture_output=True, text=True, check=False)
+    help_result = subprocess.run(
+        [*command, "run", "--help"], capture_output=True, text=True, check=True
+    )
+    assert missing.returncode == 2
+    assert "required: command" in missing.stderr
+    assert "<config_dir>/runs" in help_result.stdout
