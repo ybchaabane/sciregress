@@ -8,10 +8,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .compare import check_available, compare
-from .config import Config, load_config
+from .config import Command, Config, load_config
 from .execution import execute
+from .metrics import read_metrics
 from .reports import VERSION, save
-from .timing import judge, plan_pairs
+from .timing import judge, judge_gates, plan_pairs
 
 EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 2, "error": 3}
 PLACEMENT_VARIABLES = (
@@ -46,8 +47,11 @@ def _placement(env: dict[str, str]) -> dict[str, str]:
 def _verdict(report: dict) -> None:
     checks = report["comparison"]
     correctness = checks["status"]
-    timing = report["timing"]["status"]
-    if correctness == "error":
+    metrics = report.get("metrics", {})
+    timing = metrics.get("gate_status") or report["timing"]["status"]
+    if timing == "error":
+        report.update(status="error", detail=metrics["gate_error"])
+    elif correctness == "error":
         report.update(
             status="error", detail="A numerical validator could not complete."
         )
@@ -62,6 +66,101 @@ def _verdict(report: dict) -> None:
         )
     else:
         report["status"] = "passed"
+
+
+def _arm_metrics(
+    command: Command, arm_dir: Path, config_dir: Path, timeout_seconds: float
+) -> dict:
+    work = arm_dir / "work"
+    record = {"values": {}}
+    try:
+        if command.metrics_extractor:
+            logs = arm_dir / "metrics-extractor"
+            logs.mkdir()
+            path = logs / "metrics.json"
+            argv = tuple(
+                argument.replace("{config_dir}", str(config_dir))
+                for argument in command.metrics_extractor
+            )
+            execution = execute(
+                (*argv, str(work), str(path)),
+                cwd=logs,
+                logs=logs,
+                env={},
+                timeout_seconds=timeout_seconds,
+            )
+            record["extractor"] = asdict(execution)
+            if execution.status == "interrupted":
+                raise KeyboardInterrupt(
+                    f"Interrupted during metric extraction. Logs: {logs}"
+                )
+            if execution.status != "ok":
+                raise ValueError(
+                    f"metric extractor {execution.status}: {execution.detail}"
+                )
+            parent = logs
+        elif command.metrics_path is not None:
+            path = work / command.metrics_path
+            parent = work
+        else:
+            return record
+
+        source = path.resolve()
+        if not source.is_relative_to(parent.resolve()) or not source.is_file():
+            raise ValueError(f"{path}: expected a metric file inside {parent}")
+        record["values"] = {
+            name: asdict(value) for name, value in read_metrics(source).items()
+        }
+    except (OSError, RuntimeError, ValueError) as error:
+        record["error"] = str(error)
+    return record
+
+
+def _evaluate_metrics(
+    config: Config, timed: list[tuple[int, int]], metrics: dict
+) -> None:
+    samples = {}
+    units = {}
+    for gate in config.metric_gates:
+        if gate.name == "wall_time":
+            samples[gate.name] = timed
+            units[gate.name] = "ns"
+            continue
+        pairs = []
+        unit = None
+        for pair in metrics["pairs"]:
+            values = []
+            for arm in ("reference", "candidate"):
+                record = pair[arm]
+                metric = record["values"].get(gate.name)
+                location = f"timed pair {pair['pair']}, {arm}, metric {gate.name!r}"
+                if metric is None:
+                    reason = record.get("error", "required value is missing")
+                    raise ValueError(f"{location}: {reason}")
+                if unit is None:
+                    unit = metric["unit"]
+                if metric["unit"] != unit:
+                    raise ValueError(
+                        f"{location}: unit {metric['unit']!r} differs from {unit!r}"
+                    )
+                if metric["value"] <= 0:
+                    raise ValueError(f"{location}: gate values must be positive")
+                values.append(metric["value"])
+            pairs.append(tuple(values))
+        samples[gate.name] = pairs
+        units[gate.name] = unit
+
+    verdicts = judge_gates(config.metric_gates, samples)
+    metrics["verdicts"] = {
+        name: {"unit": units[name], **asdict(verdict)}
+        for name, verdict in verdicts.items()
+    }
+    statuses = {verdict.evidence.status for verdict in verdicts.values()}
+    metrics["gate_status"] = next(
+        status
+        for status in ("regressed", "inconclusive", "within_budget")
+        if status in statuses
+    )
 
 
 def validate_config(config_path: str | Path) -> Config:
@@ -118,6 +217,25 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
             "pairs": [],
         },
     }
+    if config.metric_gates or any(
+        command.metrics_path is not None or command.metrics_extractor
+        for command in commands.values()
+    ):
+        report["metrics"] = {
+            "gates": [asdict(gate) for gate in config.metric_gates],
+            "gate_status": None,
+            "sources": {
+                name: {
+                    "path": str(command.metrics_path)
+                    if command.metrics_path is not None
+                    else None,
+                    "extractor": command.metrics_extractor,
+                }
+                for name, command in commands.items()
+            },
+            "pairs": [],
+            "verdicts": {},
+        }
     result = RunResult(directory, report)
     save(directory, report)
     timed = []
@@ -157,7 +275,34 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
             if pair.phase == "timed":
                 timed.append((attempts["reference"], attempts["candidate"]))
 
-        report["timing"] = asdict(judge(timed, config.timing.slowdown_budget))
+        wall_budget = next(
+            (gate.budget for gate in config.metric_gates if gate.name == "wall_time"),
+            config.timing.slowdown_budget,
+        )
+        report["timing"] = asdict(judge(timed, wall_budget))
+        if metrics := report.get("metrics"):
+            for pair_index in range(1, len(timed) + 1):
+                pair_dir = directory / "timed" / str(pair_index)
+                metrics["pairs"].append(
+                    {
+                        "pair": pair_index,
+                        **{
+                            name: _arm_metrics(
+                                command,
+                                pair_dir / name,
+                                config_dir,
+                                config.timing.timeout_seconds,
+                            )
+                            for name, command in commands.items()
+                        },
+                    }
+                )
+                save(directory, report)
+            if config.metric_gates:
+                try:
+                    _evaluate_metrics(config, timed, metrics)
+                except ValueError as error:
+                    metrics.update(gate_status="error", gate_error=str(error))
         checks = report["comparison"]
         for pair_index in range(1, len(timed) + 1):
             pair_dir = directory / "timed" / str(pair_index)

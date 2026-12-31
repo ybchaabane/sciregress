@@ -4,6 +4,7 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -11,6 +12,23 @@ class Metric:
     value: float
     unit: str
     description: str | None = None
+
+
+@dataclass(frozen=True)
+class MetricGate:
+    name: str
+    direction: Literal["lower", "higher"]
+    budget: float
+
+    def __post_init__(self) -> None:
+        if self.direction not in {"lower", "higher"}:
+            raise ValueError(f"{self.name}: metric direction must be lower or higher")
+        if not math.isfinite(self.budget) or self.budget < 0:
+            raise ValueError(
+                f"{self.name}: metric budget must be finite and nonnegative"
+            )
+        if self.direction == "higher" and self.budget >= 1:
+            raise ValueError(f"{self.name}: a higher-is-better budget must be below 1")
 
 
 def _unique_object(items: list[tuple[str, object]]) -> dict[str, object]:

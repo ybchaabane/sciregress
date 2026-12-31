@@ -8,6 +8,7 @@ from importlib.metadata import version
 
 from .experiment import run, validate_config
 from .reports import read_report, render
+from .timing import minimum_gate_pairs
 
 
 def _interrupt(_signum, _frame) -> None:
@@ -58,6 +59,18 @@ def main(argv: list[str] | None = None) -> int:
                 f"Pairs: {config.timing.pairs} measured, "
                 f"{config.timing.warmup_pairs} warm-up"
             )
+            if config.metric_gates:
+                print(
+                    "Metric gates: "
+                    + ", ".join(gate.name for gate in config.metric_gates)
+                )
+                minimum = minimum_gate_pairs(len(config.metric_gates))
+                if config.timing.pairs < minimum:
+                    print(
+                        f"warning: at least {minimum} pairs are needed to resolve "
+                        "these gates even with unanimous evidence.",
+                        file=sys.stderr,
+                    )
             return 0
         if args.command == "report":
             report = read_report(args.run_dir)

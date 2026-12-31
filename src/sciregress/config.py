@@ -5,6 +5,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .metrics import MetricGate
+
 
 class ConfigError(ValueError):
     """An experiment could not be loaded or validated."""
@@ -15,6 +17,8 @@ class Command:
     argv: tuple[str, ...]
     launcher: tuple[str, ...]
     env: dict[str, str] = field(repr=False)
+    metrics_path: Path | None = None
+    metrics_extractor: tuple[str, ...] = ()
 
     def resolve(self, config_dir: Path) -> tuple[str, ...]:
         return tuple(
@@ -49,6 +53,7 @@ class Config:
     candidate: Command
     timing: Timing
     comparison: Comparison
+    metric_gates: tuple[MetricGate, ...] = ()
 
 
 def _table(value: object, where: str, allowed: set[str]) -> dict:
@@ -78,7 +83,9 @@ def _argv(value: object, where: str, *, required: bool = True) -> tuple[str, ...
 
 
 def _command(value: object, where: str) -> Command:
-    table = _table(value, where, {"argv", "launcher", "env"})
+    table = _table(
+        value, where, {"argv", "launcher", "env", "metrics_path", "metrics_extractor"}
+    )
     variables = table.get("env", {})
     if not isinstance(variables, dict) or any(
         not name
@@ -89,10 +96,28 @@ def _command(value: object, where: str) -> Command:
         for name, item in variables.items()
     ):
         raise ConfigError(f"{where}.env must map valid environment names to strings")
+    if "metrics_path" in table and "metrics_extractor" in table:
+        raise ConfigError(f"{where} must choose one metric source")
+    metrics_path = None
+    if "metrics_path" in table:
+        (raw,) = _strings([table["metrics_path"]], f"{where}.metrics_path")
+        metrics_path = Path(raw)
+        if (
+            metrics_path.is_absolute()
+            or metrics_path == Path(".")
+            or ".." in metrics_path.parts
+        ):
+            raise ConfigError(
+                f"{where}.metrics_path must name a file inside the work directory"
+            )
     return Command(
         _argv(table.get("argv"), f"{where}.argv"),
         _argv(table.get("launcher", []), f"{where}.launcher", required=False),
         dict(variables),
+        metrics_path,
+        _argv(table["metrics_extractor"], f"{where}.metrics_extractor")
+        if "metrics_extractor" in table
+        else (),
     )
 
 
@@ -137,6 +162,35 @@ def _timing(value: object) -> Timing:
             positive=True,
         ),
     )
+
+
+def _metric_gates(value: object) -> tuple[MetricGate, ...]:
+    table = _table(value, "metrics", {"gate"})
+    declarations = table.get("gate")
+    if not isinstance(declarations, list) or not declarations:
+        raise ConfigError("metrics.gate must contain at least one gate")
+
+    gates = []
+    names = set()
+    for index, declaration in enumerate(declarations, 1):
+        where = f"metrics.gate[{index}]"
+        gate = _table(declaration, where, {"name", "direction", "budget"})
+        (name,) = _strings([gate.get("name")], f"{where}.name")
+        if not name or name.strip() != name or name in names:
+            raise ConfigError(f"{where}.name must be nonempty and unique")
+        (direction,) = _strings([gate.get("direction")], f"{where}.direction")
+        if name == "wall_time" and direction != "lower":
+            raise ConfigError(f"{where}: wall_time requires the lower direction")
+        try:
+            gates.append(
+                MetricGate(
+                    name, direction, _number(gate.get("budget"), f"{where}.budget")
+                )
+            )
+        except ValueError as error:
+            raise ConfigError(str(error)) from error
+        names.add(name)
+    return tuple(gates)
 
 
 def _comparison(value: object) -> Comparison:
@@ -195,14 +249,30 @@ def load_config(path: str | Path) -> Config:
     document = _table(
         document,
         "experiment",
-        {"version", "reference", "candidate", "timing", "comparison"},
+        {"version", "reference", "candidate", "timing", "comparison", "metrics"},
     )
     if type(document.get("version")) is not int or document["version"] != 1:
         raise ConfigError("experiment.version must be 1")
+    reference = _command(document.get("reference"), "reference")
+    candidate = _command(document.get("candidate"), "candidate")
+    timing_table = document.get("timing", {})
+    timing = _timing(timing_table)
+    gates = _metric_gates(document["metrics"]) if "metrics" in document else ()
+    if gates and "slowdown_budget" in timing_table:
+        raise ConfigError(
+            "set the wall_time budget in metrics.gate when declaring explicit gates"
+        )
+    if any(gate.name != "wall_time" for gate in gates):
+        for name, command in (("reference", reference), ("candidate", candidate)):
+            if command.metrics_path is None and not command.metrics_extractor:
+                raise ConfigError(
+                    f"{name} requires a metric source for application gates"
+                )
     return Config(
         source,
-        _command(document.get("reference"), "reference"),
-        _command(document.get("candidate"), "candidate"),
-        _timing(document.get("timing", {})),
+        reference,
+        candidate,
+        timing,
         _comparison(document.get("comparison")),
+        gates,
     )

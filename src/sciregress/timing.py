@@ -8,8 +8,14 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from .config import Timing
+from .metrics import MetricGate
 
 ALPHA = 0.05
+
+
+def minimum_gate_pairs(gate_count: int) -> int:
+    """Smallest sample that can pass the first Holm cutoff with unanimous signs."""
+    return math.ceil(math.log2(gate_count / ALPHA))
 
 
 @dataclass(frozen=True)
@@ -30,23 +36,6 @@ class TimingVerdict:
     on_boundary: int
     p_above: float
     p_below: float
-
-
-@dataclass(frozen=True)
-class MetricGate:
-    name: str
-    direction: Literal["lower", "higher"]
-    budget: float
-
-    def __post_init__(self) -> None:
-        if self.direction not in {"lower", "higher"}:
-            raise ValueError(f"{self.name}: metric direction must be lower or higher")
-        if not math.isfinite(self.budget) or self.budget < 0:
-            raise ValueError(
-                f"{self.name}: metric budget must be finite and nonnegative"
-            )
-        if self.direction == "higher" and self.budget >= 1:
-            raise ValueError(f"{self.name}: a higher-is-better budget must be below 1")
 
 
 @dataclass(frozen=True)

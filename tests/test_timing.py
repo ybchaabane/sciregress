@@ -1,7 +1,8 @@
 import pytest
 
 from sciregress.config import Timing
-from sciregress.timing import MetricGate, judge, judge_gates, plan_pairs
+from sciregress.metrics import MetricGate
+from sciregress.timing import judge, judge_gates, plan_pairs
 
 
 def test_plan_repeats_and_separates_warmups():

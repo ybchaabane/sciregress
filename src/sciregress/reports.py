@@ -36,7 +36,30 @@ def render(report: dict) -> str:
         lines.append(
             f"{label} pairs completed — {commands // 2}/{timing_policy[policy_key]}"
         )
-    if timing := report["timing"]:
+    metrics = report.get("metrics", {})
+    explicit_gates = metrics.get("gates", [])
+    if explicit_gates:
+        gate_status = metrics["gate_status"] or "not_run"
+        lines += ["", f"Performance gates — **{gate_status}**"]
+        if timing := report["timing"]:
+            lines.append(
+                f"Command wall time median candidate/reference ratio — {timing['median_ratio']:.4f}"
+            )
+        for gate in explicit_gates:
+            name = gate["name"]
+            if verdict := metrics["verdicts"].get(name):
+                evidence = verdict["evidence"]
+                lines += [
+                    f"- `{name}` ({verdict['unit']}) — **{evidence['status']}**. "
+                    f"Median ratio {evidence['median_ratio']:.4f}, "
+                    f"boundary {evidence['threshold']:.4f} ({gate['direction']} is better). "
+                    f"Pairs below / at / above: {evidence['below']} / "
+                    f"{evidence['on_boundary']} / {evidence['above']}. "
+                    "Adjusted p-values for regression / within budget: "
+                    f"{verdict['p_regression_adjusted']:.4g} / "
+                    f"{verdict['p_within_budget_adjusted']:.4g}."
+                ]
+    elif timing := report["timing"]:
         lines += [
             f"Performance — **{timing['status']}**",
             "Metric — command wall time, from launch through exit",
@@ -53,6 +76,19 @@ def render(report: dict) -> str:
             )
     if reason := report["detail"]:
         lines += ["", reason]
+    source_errors = [
+        (pair["pair"], arm, pair[arm]["error"])
+        for pair in metrics.get("pairs", [])
+        for arm in ("reference", "candidate")
+        if "error" in pair[arm]
+    ]
+    if source_errors:
+        pair, arm, error = source_errors[0]
+        lines.append(
+            f"Metric source errors — {len(source_errors)}. First: timed pair {pair}, {arm}: {error}"
+        )
+        if metrics["pairs"][pair - 1][arm].get("extractor"):
+            lines.append(f"Extractor logs — timed/{pair}/{arm}/metrics-extractor/")
     comparison = report["comparison"]
     failed_checks = [
         pair for pair in comparison["pairs"] if pair["status"] in {"mismatch", "error"}
