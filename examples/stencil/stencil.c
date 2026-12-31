@@ -63,6 +63,9 @@ int main(int argc, char **argv)
         current[0] = current[CELLS_PER_RANK];
         current[CELLS_PER_RANK + 1] = current[1];
 #endif
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
         for (int i = 1; i <= CELLS_PER_RANK; ++i) {
             next[i] = 0.25 * (current[i - 1] + current[i + 1]) + 0.5 * current[i];
         }

@@ -1,0 +1,14 @@
+version = 1
+
+[reference]
+argv = ["{config_dir}/build/stencil-compiler-a", "100000"]
+
+[candidate]
+argv = ["{config_dir}/build/stencil-compiler-b", "100000"]
+
+[timing]
+slowdown_budget = 0.05
+
+[comparison]
+mode = "exact"
+paths = ["result.bin"]

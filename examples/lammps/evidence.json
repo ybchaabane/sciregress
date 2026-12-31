@@ -1,0 +1,121 @@
+{
+  "conditions": {
+    "lammps": "22 Jul 2025 Update 4",
+    "host_cpu": "AMD Ryzen AI 7 350",
+    "platform": "Linux x86-64",
+    "mpi_processes": 1,
+    "threads": 1
+  },
+  "run_status": "passed",
+  "timing_policy": {
+    "pairs": 12,
+    "warmup_pairs": 1,
+    "seed": 0,
+    "slowdown_budget": 0.1,
+    "timeout_seconds": 60.0,
+    "compare_warmups": false,
+    "metric_gates": [
+      {
+        "name": "wall_time",
+        "direction": "lower",
+        "budget": 0.1
+      },
+      {
+        "name": "loop_time",
+        "direction": "lower",
+        "budget": 0.05
+      }
+    ]
+  },
+  "metric_verdicts": {
+    "wall_time": {
+      "unit": "ns",
+      "evidence": {
+        "status": "within_budget",
+        "median_ratio": 0.8321060199270093,
+        "ratios": [
+          0.8154668987121455,
+          0.860601989844352,
+          0.7285834822995726,
+          0.8790159489467466,
+          0.7976236328732432,
+          0.8754675296390235,
+          0.8351664039984489,
+          0.8179420689506373,
+          0.8229785141775141,
+          0.8413246860841407,
+          0.8290456358555697,
+          0.8407407383322956
+        ],
+        "threshold": 1.1,
+        "above": 0,
+        "below": 12,
+        "on_boundary": 0,
+        "p_above": 1.0,
+        "p_below": 0.000244140625
+      },
+      "p_regression_adjusted": 1.0,
+      "p_within_budget_adjusted": 0.00048828125
+    },
+    "loop_time": {
+      "unit": "s",
+      "evidence": {
+        "status": "within_budget",
+        "median_ratio": 0.7175903243625311,
+        "ratios": [
+          0.7028545068733277,
+          0.7560809830898491,
+          0.6019116959975082,
+          0.7423640653644074,
+          0.6437299173496915,
+          0.7354286125788767,
+          0.7364052408193393,
+          0.6986355136726344,
+          0.6475896429507947,
+          0.6801310840909921,
+          0.7323261418517345,
+          0.7381222142343639
+        ],
+        "threshold": 1.05,
+        "above": 0,
+        "below": 12,
+        "on_boundary": 0,
+        "p_above": 1.0,
+        "p_below": 0.000244140625
+      },
+      "p_regression_adjusted": 1.0,
+      "p_within_budget_adjusted": 0.00048828125
+    }
+  },
+  "comparison_status": "match",
+  "pair_check_statuses": {
+    "final_state": [
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match"
+    ],
+    "energy_conservation": [
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match",
+      "match"
+    ]
+  }
+}

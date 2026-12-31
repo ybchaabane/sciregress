@@ -1,0 +1,40 @@
+version = 1
+
+[reference]
+argv = ["lmp", "-in", "in.lj", "-screen", "none", "-var", "search", "nsq"]
+env = { OMP_NUM_THREADS = "1" }
+inputs = ["in.lj"]
+metrics_extractor = ["python3", "{config_dir}/extract_loop.py"]
+
+[candidate]
+argv = ["lmp", "-in", "in.lj", "-screen", "none", "-var", "search", "bin"]
+env = { OMP_NUM_THREADS = "1" }
+inputs = ["in.lj"]
+metrics_extractor = ["python3", "{config_dir}/extract_loop.py"]
+
+[timing]
+pairs = 12
+timeout_seconds = 60
+
+[artifacts]
+retention = "failures"
+
+[[metrics.gate]]
+name = "wall_time"
+direction = "lower"
+budget = 0.10
+
+[[metrics.gate]]
+name = "loop_time"
+direction = "lower"
+budget = 0.05
+
+[[comparison.check]]
+name = "final_state"
+mode = "external"
+argv = ["python3", "{config_dir}/check_state.py", "state"]
+
+[[comparison.check]]
+name = "energy_conservation"
+mode = "external"
+argv = ["python3", "{config_dir}/check_state.py", "energy"]
