@@ -4,9 +4,9 @@ build-backend = "uv_build"
 
 [project]
 name = "sciregress"
-version = "0.1.0rc5"
+version = "0.1.0"
 description = "Performance and numerical regression checks for scientific executables"
-readme = "README.md"
+readme = "README-PYPI.md"
 requires-python = ">=3.11,<3.15"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -36,14 +36,14 @@ sciregress = "sciregress.cli:main"
 
 [project.urls]
 Repository = "https://github.com/ybchaabane/sciregress"
-Documentation = "https://github.com/ybchaabane/sciregress/blob/main/README.md"
+Documentation = "https://github.com/ybchaabane/sciregress/blob/v0.1.0/README.md"
 Issues = "https://github.com/ybchaabane/sciregress/issues"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
 [tool.uv.build-backend]
-source-include = ["docs/**", "examples/**", "tests/**", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "uv.lock"]
+source-include = ["README.md", "docs/**", "examples/**", "tests/**", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "uv.lock"]
 source-exclude = ["examples/*/build/**", "examples/*/runs/**", "**/__pycache__/**", "**/*.pyc"]
 
 [tool.ruff]

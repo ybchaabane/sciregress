@@ -8,10 +8,9 @@ measure a workload long enough to show the change you care about.
 
 Start with a supported Python interpreter (3.11–3.14) and a config that
 points at the two built commands. Replace `benchmarks/experiment.toml` with
-your config. Set `SCIREGRESS_REQUIREMENT` to the absolute path of the wheel
-you staged on the runner. The example uses the HDF5 extra. For a base
-install, remove `[hdf5]` from the path. Once a release is on PyPI, you can
-use `sciregress` or `sciregress[hdf5]` as the requirement.
+your config. The example installs the HDF5 extra from PyPI. For a base
+install, use `sciregress` as the requirement. To test a staged wheel, use
+its absolute path and append `[hdf5]` when needed.
 
 ```mermaid
 flowchart LR
@@ -26,14 +25,14 @@ flowchart LR
 - name: Install Sciregress
   shell: bash
   env:
-    SCIREGRESS_REQUIREMENT: "/path/to/sciregress-0.1.0rc5-py3-none-any.whl[hdf5]"
+    SCIREGRESS_REQUIREMENT: "sciregress[hdf5]"
   run: python -m pip install "$SCIREGRESS_REQUIREMENT"
 
 - name: Compare reference and candidate
   shell: bash
   run: |
     sciregress validate --strict benchmarks/experiment.toml
-    sciregress run benchmarks/experiment.toml --output sciregress-runs
+    sciregress run --strict benchmarks/experiment.toml --output sciregress-runs
 
 - name: Save regression evidence
   if: ${{ always() }}

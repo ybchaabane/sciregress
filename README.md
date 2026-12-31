@@ -32,31 +32,25 @@ python3.12 -m venv .venv
 . .venv/bin/activate
 ```
 
-Install the candidate wheel, or append an extra to the wheel path for
-the output format you plan to compare:
+Install Sciregress from PyPI:
 
 ```sh
-python -m pip install /path/to/sciregress-0.1.0rc5-py3-none-any.whl
-python -m pip install '/path/to/sciregress-0.1.0rc5-py3-none-any.whl[hdf5]'
+python -m pip install sciregress
+python -m pip install 'sciregress[hdf5]'
 ```
 
-In an unpacked source distribution or checkout, use
-`python -m pip install .` or `python -m pip install '.[hdf5]'`.
-Once a release is available on PyPI, use `python -m pip install sciregress`
-or `python -m pip install 'sciregress[hdf5]'`.
+The base package has no runtime dependencies. From a checkout or unpacked
+source archive, use `python -m pip install .` or `python -m pip install '.[hdf5]'`.
 
-The base package has no runtime dependencies. For the commands below,
-set `wheel` to the absolute path of the candidate wheel.
-
-| Extra | Format | Install from a wheel |
+| Extra | Format | Install from PyPI |
 | --- | --- | --- |
-| `numpy` | NumPy NPZ | `python -m pip install "$wheel[numpy]"` |
-| `hdf5` | HDF5 | `python -m pip install "$wheel[hdf5]"` |
-| `xdmf` | XDMF sidecars | `python -m pip install "$wheel[xdmf]"` |
-| `adios2` | ADIOS2 BP5 | `python -m pip install "$wheel[adios2]"` |
-| `netcdf` | NetCDF | `python -m pip install "$wheel[netcdf]"` |
-| `mat` | MATLAB MAT | `python -m pip install "$wheel[mat]"` |
-| `all` | All optional readers | `python -m pip install "$wheel[all]"` |
+| `numpy` | NumPy NPZ | `python -m pip install 'sciregress[numpy]'` |
+| `hdf5` | HDF5 | `python -m pip install 'sciregress[hdf5]'` |
+| `xdmf` | XDMF sidecars | `python -m pip install 'sciregress[xdmf]'` |
+| `adios2` | ADIOS2 BP5 | `python -m pip install 'sciregress[adios2]'` |
+| `netcdf` | NetCDF | `python -m pip install 'sciregress[netcdf]'` |
+| `mat` | MATLAB MAT | `python -m pip install 'sciregress[mat]'` |
+| `all` | All optional readers | `python -m pip install 'sciregress[all]'` |
 
 ## Try the stencil example
 
