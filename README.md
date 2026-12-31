@@ -67,7 +67,7 @@ unpacked source distribution or checkout:
 ```sh
 sh examples/stencil/build.sh
 sciregress validate --strict examples/stencil/experiment.toml
-sciregress run examples/stencil/experiment.toml
+sciregress run --strict examples/stencil/experiment.toml
 ```
 
 The example checks whether two stencil builds produce identical bytes and

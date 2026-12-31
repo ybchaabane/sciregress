@@ -1,13 +1,29 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 7 * * 2"
+  workflow_dispatch:
+    inputs:
+      fresh_dependencies:
+        description: Test a fresh dependency resolution
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -22,7 +38,10 @@ jobs:
           python-version: ${{ matrix.python }}
           checksum: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9 # x86_64-unknown-linux-gnu
           require-checksums: true
-      - run: uv sync --locked --all-extras
+      - if: github.event_name != 'schedule' && !inputs.fresh_dependencies
+        run: uv sync --locked --all-extras
+      - if: github.event_name == 'schedule' || inputs.fresh_dependencies
+        run: uv sync --upgrade --all-extras
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync pytest
@@ -48,7 +67,7 @@ jobs:
           sh examples/stencil/build.sh
           sciregress validate --strict examples/stencil/experiment.toml
           rc=0
-          sciregress run examples/stencil/experiment.toml || rc=$?
+          sciregress run --strict examples/stencil/experiment.toml || rc=$?
           test "$rc" -eq 0 || test "$rc" -eq 2
           python - <<'PY'
           import json
@@ -68,6 +87,10 @@ jobs:
           assert report["comparison"]["status"] == "match", report["comparison"]
           assert len(report["comparison"]["pairs"]) == 12
           PY
+          report_dir="$(dirname "$(find examples/stencil/runs -name report.json -print -quit)")"
+          replay=0
+          sciregress report "$report_dir" --exit-code > /dev/null || replay=$?
+          test "$replay" -eq "$rc"
           if [[ "${{ matrix.python }}" == "3.12" ]]; then
             sudo apt-get update
             sudo apt-get install -y mpich libmpich-dev

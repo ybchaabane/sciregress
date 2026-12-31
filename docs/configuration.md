@@ -1,6 +1,6 @@
 # Experiment configuration and reports
 
-Run `sciregress validate experiment.toml` before an experiment to check the
+Run `sciregress validate --strict experiment.toml` before an experiment to check the
 TOML and installed comparison dependencies. The preflight creates no run
 directory and launches no commands. It warns about missing executables,
 launchers, and path arguments written as `{config_dir}/…` or

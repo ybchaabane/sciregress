@@ -61,3 +61,13 @@ def test_report_rejects_unknown_verdict_status(tmp_path, capsys, section):
 
     assert main(["report", str(tmp_path)]) == 3
     assert f"{section}.status: unknown value 'unexpected'" in capsys.readouterr().err
+
+
+def test_report_rejects_unknown_attempt_status(tmp_path, capsys):
+    fixture = Path(__file__).parent / "fixtures" / "report-v1" / "report.json"
+    report = json.loads(fixture.read_text())
+    report["attempts"][0].update(status="unexpected", directory="timed/1/reference")
+    (tmp_path / "report.json").write_text(json.dumps(report))
+
+    assert main(["report", str(tmp_path)]) == 3
+    assert "report.attempts[0].status: unknown value" in capsys.readouterr().err

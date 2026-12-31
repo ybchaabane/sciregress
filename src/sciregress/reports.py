@@ -12,6 +12,15 @@ VERSION = 1
 
 
 EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 2, "error": 3}
+ATTEMPT_STATUSES = {
+    "ok",
+    "launch_error",
+    "interrupted",
+    "timeout",
+    "lingering_processes",
+    "failed",
+    "invalid_duration",
+}
 CHECK_STATUSES = {"match", "mismatch", "skipped", "error"}
 TIMING_STATUSES = {"within_budget", "regressed", "inconclusive"}
 
@@ -65,10 +74,11 @@ def _validate_report(report):
     timing_policy = _field(report, "timing_policy", (dict,), "report")
     for key in ("pairs", "warmup_pairs"):
         _field(timing_policy, key, (int,), "timing_policy")
-    for attempt in _field(report, "attempts", (list,), "report"):
-        _field(attempt, "phase", (str,), "attempt")
-        if _field(attempt, "status", (str,), "attempt") != "ok":
-            _field(attempt, "directory", (str,), "attempt")
+    for index, attempt in enumerate(_field(report, "attempts", (list,), "report")):
+        location = f"report.attempts[{index}]"
+        _field(attempt, "phase", (str,), location)
+        if _status(attempt, location, ATTEMPT_STATUSES) != "ok":
+            _field(attempt, "directory", (str,), location)
 
     comparison = _field(report, "comparison", (dict,), "report")
     _status(comparison, "comparison", CHECK_STATUSES | {"not_run"})

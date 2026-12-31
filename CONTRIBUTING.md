@@ -19,8 +19,18 @@ With a C compiler, build and run the [stencil example](examples/stencil/README.m
 
 ```sh
 sh examples/stencil/build.sh
-uv run --no-sync sciregress run examples/stencil/experiment.toml
+uv run --no-sync sciregress validate --strict examples/stencil/experiment.toml
+uv run --no-sync sciregress run --strict examples/stencil/experiment.toml
 ```
 
 Keep commits independently reviewable and write imperative Conventional
 Commit subjects. Describe what you verified when opening a pull request.
+
+Dependabot checks Python dependencies and GitHub Actions weekly. Review its
+pull requests against the CI matrix before merging. When bumping the uv
+binary in CI, update its version and checksum together.
+
+The regular CI matrix tests the committed lockfile. The weekly CI run tests
+a fresh dependency resolution across the same Python versions. To reproduce
+that check, use `uv sync --upgrade --all-extras` in a disposable checkout, or
+select **Test a fresh dependency resolution** when dispatching CI on GitHub.

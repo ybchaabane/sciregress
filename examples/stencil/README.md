@@ -10,7 +10,8 @@ From the repository root on Linux:
 ```sh
 uv sync --locked
 sh examples/stencil/build.sh
-uv run --no-sync sciregress run examples/stencil/experiment.toml
+uv run --no-sync sciregress validate --strict examples/stencil/experiment.toml
+uv run --no-sync sciregress run --strict examples/stencil/experiment.toml
 ```
 
 The report includes timings, a numerical verdict, and the artifact directory.
@@ -28,7 +29,7 @@ an existing allocation with resources for at least two ranks.
 ```sh
 sh examples/stencil/build-mpi.sh
 sciregress validate --strict examples/stencil/experiment-mpi.toml
-sciregress run examples/stencil/experiment-mpi.toml
+sciregress run --strict examples/stencil/experiment-mpi.toml
 ```
 
 Set `MPICC` if the compiler wrapper is installed under another name.
