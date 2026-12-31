@@ -74,7 +74,7 @@ jobs:
           prefix = f"{project['urls']['Repository']}/blob/{tag}/"
           description = Path(project["readme"]).read_text()
           links = re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", description)
-          for url in [project["urls"]["Documentation"], *links]:
+          for url in [project["urls"]["Documentation"], project["urls"]["Changelog"], *links]:
               if url.startswith(prefix) and Path(url.removeprefix(prefix)).is_file():
                   continue
               raise SystemExit(f"Expected a link to a file at {tag}: {url}")

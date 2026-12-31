@@ -27,7 +27,9 @@ def candidate(field, alpha):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("implementation", choices=("reference", "candidate"))
+    parser.add_argument(
+        "implementation", choices=("reference", "candidate", "shortcut")
+    )
     args = parser.parse_args()
     model = json.loads(Path("inputs/model.json").read_text())
     field = [0.0] * model["cells"]
@@ -35,8 +37,12 @@ def main():
     update = reference if args.implementation == "reference" else candidate
 
     started = perf_counter()
-    for _ in range(model["steps"]):
-        field = update(field, model["diffusivity"])
+    if args.implementation == "shortcut":
+        # Deliberately wrong demonstration. A zero field cannot conserve the pulse.
+        field = [0.0] * len(field)
+    else:
+        for _ in range(model["steps"]):
+            field = update(field, model["diffusivity"])
     elapsed = perf_counter() - started
 
     Path("field.txt").write_text("".join(f"{value:.17g}\n" for value in field))

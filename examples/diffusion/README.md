@@ -28,3 +28,23 @@ To see an independent invariant catch a bad result, use a copy of the
 example and change the initial pulse from `1.0` to `0.0` in `solve.py`.
 The two output files will still match each other. The mass check fails
 and Sciregress retains the work directories so you can inspect them.
+
+## A fast shortcut that fails both checks
+
+```sh
+sciregress validate --strict examples/diffusion/experiment-shortcut.toml
+sciregress run --strict examples/diffusion/experiment-shortcut.toml
+```
+
+The `shortcut` arm skips the updates and emits an all-zero field. It
+finishes quickly, but the field differs from the reference and the
+candidate mass is zero. The same mass check that accepted the legitimate
+implementation rejects this shortcut independently of the field comparison.
+The expected exit code is 1.
+
+In the recorded run, the legitimate shifted-neighbor implementation had
+a median candidate/reference wall-time ratio of 0.8711 and a compute ratio
+of 0.6354. Both field and mass checks passed in 12 of 12 pairs. The
+shortcut's wall-time ratio was 0.5512, and both of its output checks
+failed in every measured pair. See the [report gallery](../../docs/report-examples.md)
+for the measured samples and how to reproduce the figure.

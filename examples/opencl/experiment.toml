@@ -1,0 +1,18 @@
+version = 1
+
+[reference]
+argv = ["python3", "{config_dir}/smooth.py", "cpu"]
+metrics_path = "metrics.json"
+
+[candidate]
+argv = ["python3", "{config_dir}/smooth.py", "gpu"]
+metrics_path = "metrics.json"
+
+[timing]
+slowdown_budget = 0.05
+
+[comparison]
+mode = "npz"
+paths = ["field.npz"]
+atol = 1e-6
+rtol = 1e-6

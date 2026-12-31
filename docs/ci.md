@@ -6,73 +6,57 @@ smoke-test the workflow and check outputs. For a performance gate that blocks
 merges, pick an allocation with predictable CPU placement and load, and
 measure a workload long enough to show the change you care about.
 
-Start with a supported Python interpreter (3.11–3.14) and a config that
-points at the two built commands. Replace `benchmarks/experiment.toml` with
-your config. The example installs the HDF5 extra from PyPI. For a base
-install, use `sciregress` as the requirement. To test a staged wheel, use
-its absolute path and append `[hdf5]` when needed.
+## GitHub Actions
 
-```mermaid
-flowchart LR
-    A["Reference and candidate commands"] --> B["Run both in randomized pairs"]
-    B --> C["Measure wall time and collect application metrics"]
-    B --> D["Compare outputs and check scientific invariants"]
-    C --> E["CI verdict, report and logs"]
-    D --> E
+Copy the [complete workflow](ci/github-actions.yml) to
+`.github/workflows/scientific-regression.yml`. It runs the packaged stencil
+in a Sciregress checkout, so its defaults install Sciregress from the local
+source tree. Ubuntu provides the C compiler used by the build step.
+
+Adapt these settings for your application.
+
+| Setting | What to use |
+| --- | --- |
+| `SCIREGRESS_REQUIREMENT` | `sciregress==0.1.0` after that version is on PyPI, `sciregress[hdf5]==0.1.0` for the HDF5 reader, or an absolute wheel path with optional `[hdf5]` for a staged build |
+| Build step | Commands that put both tested executables where your experiment refers to them |
+| `SCIREGRESS_CONFIG` | The path to your versioned experiment TOML |
+| `ALLOW_INCONCLUSIVE` | `"true"` for a warning on timing exit 2, or `"false"` to require a conclusive timing result |
+
+The workflow first validates local executable and input paths with
+`--strict`. Its compare step accepts only exit 2 in warning mode.
+Output mismatches, measured regressions, and operational errors still fail
+the job. The saved `report.json` retains the real verdict.
+
+The upload step runs after a failed comparison and keeps reports and logs
+while excluding application work files. Reports include command arguments
+and selected environment settings. Review those files before using this
+upload pattern in a public repo. Keep credentials out of the config and
+command arguments. [GitHub Actions workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
+
+## Replay a saved verdict
+
+With Sciregress installed, run the following loop from the unpacked
+`sciregress-evidence` directory.
+
+```sh
+for report in */report.json; do
+  test -f "$report" || continue
+  sciregress report "${report%/report.json}" --exit-code
+done
 ```
 
-```yaml
-- name: Install Sciregress
-  shell: bash
-  env:
-    SCIREGRESS_REQUIREMENT: "sciregress[hdf5]"
-  run: python -m pip install "$SCIREGRESS_REQUIREMENT"
+In a CI step with a single saved run, call
+`sciregress report RUN_DIR --exit-code` as the last command so the job
+receives the saved verdict. Omit `--exit-code` to print the Markdown
+without applying the verdict.
 
-- name: Compare reference and candidate
-  shell: bash
-  run: |
-    sciregress validate --strict benchmarks/experiment.toml
-    sciregress run --strict benchmarks/experiment.toml --output sciregress-runs
+| Exit | CI interpretation |
+| --- | --- |
+| 0 | All required performance gates and output checks passed or the outputs were explicitly skipped |
+| 1 | At least one measured regression or output mismatch |
+| 2 | The data did not resolve at least one performance budget |
+| 3 | Configuration, execution, or validation error |
 
-- name: Save regression evidence
-  if: ${{ always() }}
-  uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-  with:
-    name: sciregress-evidence
-    retention-days: 7
-    if-no-files-found: ignore
-    path: |
-      sciregress-runs/*/report.json
-      sciregress-runs/*/summary.md
-      sciregress-runs/**/*.log
-      !sciregress-runs/**/work/**
-```
-
-This gate treats both a regression (exit 1) and inconclusive evidence (exit 2)
-as failed CI checks. A research team that accepts inconclusive results during
-an exploratory phase can use an explicit rule to surface that result and
-continue the job. Always distinguish a configuration, execution, or validator
-error (exit 3) from a measured slowdown. Preserve the verdict and the logs
-when investigating any nonzero exit.
-
-The upload step keeps reports and logs while excluding application work
-files. Reports include command arguments and selected environment settings.
-Keep credentials out of experiment arguments and review the files before
-making CI artifacts available to a wider audience. Adjust retention to your
-project's needs. [GitHub Actions workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
-
-## Read the result
-
-- A passing gate means every required measured metric met its budget with
-  sufficient evidence and the selected output checks passed.
-- A mismatch can fail a run even when the candidate is much faster.
-- An inconclusive gate means the measurements did not resolve the budget.
-  Inspect the pair counts, machine load, and runtime before deciding on a new
-  experiment and sample size.
-- An execution or validator error includes the failed command or check and
-  pointers to its logs.
-
-Use `sciregress report RUN_DIR --exit-code` to reopen an uploaded report and
-return the saved verdict as the process exit code. Omit `--exit-code` to
-render the report without applying its verdict.
-See the [timing examples and configuration reference](configuration.md).
+See the [report gallery](report-examples.md) and
+[statistical methodology](statistics.md) for what each performance result
+means.

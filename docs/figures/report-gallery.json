@@ -1,0 +1,116 @@
+[
+  {
+    "title": "Passing",
+    "scenario": "Measured \u00b7 equivalent diffusion update",
+    "status": "passed",
+    "comparison": "match",
+    "timing": {
+      "status": "within_budget",
+      "median_ratio": 0.8710676425768555,
+      "ratios": [
+        0.853223267440684,
+        0.9073392116155665,
+        0.8192502918856491,
+        0.8154665444010877,
+        0.9311959686762796,
+        0.8857523799637176,
+        0.7792129700198739,
+        0.8827517902553644,
+        0.8593834948983465,
+        0.9640141048162836,
+        1.0778766931355626,
+        0.7923479841866374
+      ],
+      "threshold": 1.2,
+      "above": 0,
+      "below": 12,
+      "on_boundary": 0,
+      "p_above": 1.0,
+      "p_below": 0.000244140625
+    }
+  },
+  {
+    "title": "Regressing",
+    "scenario": "Measured \u00b7 less optimized stencil build",
+    "status": "failed",
+    "comparison": "match",
+    "timing": {
+      "status": "regressed",
+      "median_ratio": 6.447332548379246,
+      "ratios": [
+        6.452368201409044,
+        6.355259666777251,
+        6.1781440580113625,
+        6.0035800720313555,
+        6.442296895349449,
+        6.5905392449050275,
+        6.359946465472545,
+        7.169171465204901,
+        5.711506278938747,
+        6.687249770318943,
+        6.503822443981571,
+        6.700184126642884
+      ],
+      "threshold": 1.05,
+      "above": 12,
+      "below": 0,
+      "on_boundary": 0,
+      "p_above": 0.000244140625,
+      "p_below": 1.0
+    }
+  },
+  {
+    "title": "Numerical mismatch",
+    "scenario": "Measured \u00b7 diffusion replaced by zeros",
+    "status": "failed",
+    "comparison": "mismatch",
+    "timing": {
+      "status": "within_budget",
+      "median_ratio": 0.5512224579193628,
+      "ratios": [
+        0.5081981126106336,
+        0.5398436103850389,
+        0.5626013054536866,
+        0.4888823273481214,
+        0.5095458993167116,
+        0.5636907241830413,
+        0.5304444840847056,
+        0.5732605296368668,
+        0.563143411962734,
+        0.49075590465752733,
+        0.5943149015964304,
+        0.5942665416675036
+      ],
+      "threshold": 1.2,
+      "above": 0,
+      "below": 12,
+      "on_boundary": 0,
+      "p_above": 1.0,
+      "p_below": 0.000244140625
+    }
+  },
+  {
+    "title": "Inconclusive",
+    "scenario": "Fixture \u00b7 five of six pairs within budget",
+    "status": "inconclusive",
+    "comparison": "skipped",
+    "timing": {
+      "status": "inconclusive",
+      "median_ratio": 1.0,
+      "ratios": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.06
+      ],
+      "threshold": 1.05,
+      "above": 1,
+      "below": 5,
+      "on_boundary": 0,
+      "p_above": 0.984375,
+      "p_below": 0.109375
+    }
+  }
+]

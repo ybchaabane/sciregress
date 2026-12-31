@@ -339,6 +339,9 @@ with an inconclusive verdict. Six below give about 0.0156 and resolve that
 direction. Collect comparable pairs on a stable allocation and choose the
 sample size before the run.
 
+See the [statistical methodology](statistics.md) for assumptions, sample
+size, and the two families of Holm-adjusted tests.
+
 ## Saved report version 1
 
 `sciregress report RUN_DIR` renders the saved JSON as Markdown.
