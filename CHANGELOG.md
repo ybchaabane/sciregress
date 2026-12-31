@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0rc4 (2026-12-31)
+
+- Show pair progress and return saved verdicts with `report --exit-code`.
+- Validate saved reports and reject nonpositive command timings.
+- Preflight command and file paths, stage declared input files, and optionally check warm-up outputs.
+- Expose `validate_config`, add the `all` extra, and document complete MPI and diffusion examples.
+
 ## 0.1.0rc3 (2026-12-31)
 
 - Document installing wheel extras locally and in CI.

@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "sciregress"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 description = "Performance and numerical regression checks for scientific executables"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
@@ -43,7 +43,7 @@ Issues = "https://github.com/ybchaabane/sciregress/issues"
 dev = ["pytest", "ruff"]
 
 [tool.uv.build-backend]
-source-include = ["docs/**", "examples/**", "tests/**", "CHANGELOG.md", "CONTRIBUTING.md", "uv.lock"]
+source-include = ["docs/**", "examples/**", "tests/**", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "uv.lock"]
 source-exclude = ["examples/*/build/**", "examples/*/runs/**", "**/__pycache__/**", "**/*.pyc"]
 
 [tool.ruff]

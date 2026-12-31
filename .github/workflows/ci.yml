@@ -52,7 +52,17 @@ jobs:
           test "$rc" -eq 0 || test "$rc" -eq 2
           python - <<'PY'
           import json
+          import re
           from pathlib import Path
+          from urllib.parse import urlsplit
+
+          root = Path.cwd()
+          for target in re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", Path("README.md").read_text()):
+              link = urlsplit(target)
+              if not link.scheme and not link.netloc and link.path:
+                  path = (root / link.path).resolve()
+                  assert path.is_relative_to(root) and path.is_file(), target
+
           saved, = Path("examples/stencil/runs").glob("*/report.json")
           report = json.loads(saved.read_text())
           assert report["comparison"]["status"] == "match", report["comparison"]

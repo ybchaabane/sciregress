@@ -26,7 +26,7 @@ flowchart LR
 - name: Install Sciregress
   shell: bash
   env:
-    SCIREGRESS_REQUIREMENT: "/path/to/sciregress-0.1.0rc3-py3-none-any.whl[hdf5]"
+    SCIREGRESS_REQUIREMENT: "/path/to/sciregress-0.1.0rc4-py3-none-any.whl[hdf5]"
   run: python -m pip install "$SCIREGRESS_REQUIREMENT"
 
 - name: Compare reference and candidate

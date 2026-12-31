@@ -11,6 +11,17 @@ check a new backend against an established implementation. For example, gate
 both solver-loop time and total wall time, compare the field arrays within a
 tolerance, and run a separate physical check that rejects all-zero output.
 
+## From two commands to a verdict
+
+```mermaid
+flowchart LR
+    A["Reference + candidate"] --> B["Run randomized pairs"]
+    B --> C["Measure wall time and application metrics"]
+    B --> D["Compare outputs and check invariants"]
+    C --> E["Verdict, report and logs"]
+    D --> E
+```
+
 ## Install
 
 Sciregress supports Linux and Python 3.11–3.14. Choose an interpreter in
@@ -25,8 +36,8 @@ Install the candidate wheel, or append an extra to the wheel path for
 the output format you plan to compare:
 
 ```sh
-python -m pip install /path/to/sciregress-0.1.0rc3-py3-none-any.whl
-python -m pip install '/path/to/sciregress-0.1.0rc3-py3-none-any.whl[hdf5]'
+python -m pip install /path/to/sciregress-0.1.0rc4-py3-none-any.whl
+python -m pip install '/path/to/sciregress-0.1.0rc4-py3-none-any.whl[hdf5]'
 ```
 
 In an unpacked source distribution or checkout, use
@@ -34,9 +45,18 @@ In an unpacked source distribution or checkout, use
 Once a release is available on PyPI, use `python -m pip install sciregress`
 or `python -m pip install 'sciregress[hdf5]'`.
 
-The base package has no runtime dependencies.
-The available extras are `numpy` (NPZ), `hdf5`, `xdmf`, `adios2` (BP5),
-`netcdf`, and `mat`.
+The base package has no runtime dependencies. For the commands below,
+set `wheel` to the absolute path of the candidate wheel.
+
+| Extra | Format | Install from a wheel |
+| --- | --- | --- |
+| `numpy` | NumPy NPZ | `python -m pip install "$wheel[numpy]"` |
+| `hdf5` | HDF5 | `python -m pip install "$wheel[hdf5]"` |
+| `xdmf` | XDMF sidecars | `python -m pip install "$wheel[xdmf]"` |
+| `adios2` | ADIOS2 BP5 | `python -m pip install "$wheel[adios2]"` |
+| `netcdf` | NetCDF | `python -m pip install "$wheel[netcdf]"` |
+| `mat` | MATLAB MAT | `python -m pip install "$wheel[mat]"` |
+| `all` | All optional readers | `python -m pip install "$wheel[all]"` |
 
 ## Try the stencil example
 
@@ -56,6 +76,21 @@ complete successfully. Only measured pairs contribute to the timing and
 correctness verdicts. The median wall-time ratio shows the size of the
 difference, and the paired measurements determine whether it is conclusive.
 
+A passing `summary.md` includes the numerical and performance verdicts:
+
+```text
+Verdict — passed
+Numerical comparison — match
+Measured pairs completed — 12/12
+Performance — within_budget
+Median candidate/reference ratio — 0.1460
+Slowdown boundary (candidate/reference) — 1.0500
+Pairs below / at / above boundary — 12 / 0 / 0
+```
+
+See [mismatch, inconclusive, and error examples](docs/report-examples.md).
+The CLI prints progress to stderr and the final Markdown summary to stdout.
+
 Each command reads stdin from `/dev/null` and sees EOF. Use a wrapper to
 open an input file for tools that read stdin.
 By default, the report and logs go under `runs/` beside the TOML file.
@@ -67,7 +102,8 @@ The CLI is also available as `python -m sciregress`. Run
 
 Point the reference and candidate at commands that run comparable workloads.
 Each command starts in its own empty working directory. Use `{config_dir}` to
-refer to executables and inputs beside the TOML file.
+refer to executables and inputs beside the TOML file. Use `inputs` to copy
+config-relative files into each work directory before a command starts.
 
 ```toml
 version = 1
@@ -106,13 +142,32 @@ paths = ["result.bin"]
 | 2 | Inconclusive timing evidence |
 | 3 | Configuration, execution, or validation error |
 
-The Python API exposes `sciregress.run(config_path)` and
-`sciregress.read_report(run_dir)`.
+## Python API
+
+```python
+from sciregress import RunResult, read_report, run, validate_config
+
+validate_config("experiment.toml", strict=True)
+result: RunResult = run("experiment.toml")
+saved = read_report(result.directory)
+```
+
+| Member | Meaning |
+| --- | --- |
+| `RunResult.directory` | Path to the saved run directory |
+| `RunResult.report` | Decoded v1 report dictionary |
+| `RunResult.exit_code` | The experiment's CI exit code |
+
+`validate_config()` returns the parsed configuration without running the
+commands. `read_report()` validates and returns a saved report dictionary.
+Use `sciregress report RUN_DIR --exit-code` to reuse a saved verdict from the CLI.
 
 ## Guides
 
 The same guides are included under `docs/` in the source distribution.
 
+- [Worked diffusion example with wall time, compute time, and mass conservation](examples/diffusion/README.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Configuration and report reference](docs/configuration.md)
 - [CI integration and artifact upload](docs/ci.md)
 - [Running inside a Slurm allocation](docs/cluster.md)

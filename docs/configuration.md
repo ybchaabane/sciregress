@@ -2,8 +2,12 @@
 
 Run `sciregress validate experiment.toml` before an experiment to check the
 TOML and installed comparison dependencies. The preflight creates no run
-directory and launches no commands. Executable availability, launcher behavior
-and generated outputs are checked during the run.
+directory and launches no commands. It warns about missing executables,
+launchers, and path arguments written as `{config_dir}/…` or
+`--option={config_dir}/…`. Use `--strict` to make those warnings fatal.
+Preflight checks the current environment and cannot infer whether an
+argument denotes an intended output. Run in the target environment to
+check launcher behavior and generated outputs.
 
 ## Config version 1
 
@@ -15,8 +19,13 @@ Each command table takes:
 - `argv` (required), an argument array starting with the executable.
 - `launcher`, an optional argument array prepended to `argv`.
 - `env`, an optional table of string overrides for the inherited environment.
+- `inputs`, an optional list of files relative to the config directory.
+  Each file is copied before timing starts, keeping its relative path.
+  Sources must resolve to readable files inside the config directory.
+  For example, `inputs = ["mesh/case.json"]` creates `mesh/case.json` in
+  each work directory. Each execution gets its own copy.
 
-Each execution starts in a fresh work directory. Use `{config_dir}` in
+Each execution starts in a fresh work directory with any declared inputs staged. Use `{config_dir}` in
 launcher, command or external validator arguments to refer to files beside
 the TOML. Argument arrays are passed directly to the process. Commands,
 metric extractors and external validators get `/dev/null` as stdin. Wrap
@@ -25,7 +34,8 @@ commands that need stdin to open the input file explicitly.
 | Optional `[timing]` key | Default | Meaning |
 | --- | ---: | --- |
 | `pairs` | 12 | Measured pairs, at least five |
-| `warmup_pairs` | 1 | Pairs excluded from timing and correctness checks |
+| `warmup_pairs` | 1 | Pairs excluded from timing and, by default, correctness checks |
+| `compare_warmups` | false | Include warm-up output checks in the correctness verdict |
 | `seed` | 0 | Nonnegative integer seed for the run order |
 | `slowdown_budget` | 0.05 | Nonnegative relative slowdown allowed |
 | `timeout_seconds` | 600 | Positive timeout for each command, metric extractor, or external validator |
@@ -57,7 +67,9 @@ Differences in readable outputs are mismatches (exit 1).
 
 Use a list of named checks to combine comparison modes in one experiment.
 Each check runs against the same reference and candidate work directories
-for every measured pair. For example, compare an exact binary output and
+for every measured pair. With `timing.compare_warmups = true`, the checks
+also run after each warm-up pair. The JSON stores these outcomes in
+`comparison.warmup_pairs`. For example, compare an exact binary output and
 call a separate validator for a physical invariant:
 
 ```toml
@@ -351,6 +363,9 @@ are stored as integer nanoseconds. Ratios and p-values are unitless.
 }
 ```
 
+Use `sciregress report RUN_DIR --exit-code` to return the saved verdict.
+A saved run still marked `running` returns exit 3 with this option.
+
 A partial report can have null timing and record only the attempts completed
 or stopped so far. The report's `status` covers the whole experiment.
 Reopening a saved report does not recompute the verdict or run any commands.
@@ -368,7 +383,7 @@ retention = "failures"
 Sciregress compares each measured pair after both commands have exited,
 records its metrics and check outcomes, and then removes that pair's two
 work directories when checks and metric collection succeeded. Completed
-warm-ups are eligible for removal. Timing-only pairs are eligible after
+warm-ups are eligible for removal if they pass any enabled output checks. Timing-only pairs are eligible after
 both measurements have been saved. Reports, command and validator logs,
 extractor logs and outputs from failed or incomplete pairs stay available.
 

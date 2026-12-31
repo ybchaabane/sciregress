@@ -1,0 +1,37 @@
+version = 1
+
+[reference]
+argv = ["python3", "{config_dir}/solve.py", "reference"]
+inputs = ["inputs/model.json"]
+metrics_path = "metrics.json"
+
+[candidate]
+argv = ["python3", "{config_dir}/solve.py", "candidate"]
+inputs = ["inputs/model.json"]
+metrics_path = "metrics.json"
+
+[timing]
+pairs = 12
+
+[artifacts]
+retention = "failures"
+
+[[metrics.gate]]
+name = "wall_time"
+direction = "lower"
+budget = 0.2
+
+[[metrics.gate]]
+name = "compute"
+direction = "lower"
+budget = 0.2
+
+[[comparison.check]]
+name = "field"
+mode = "exact"
+paths = ["field.txt"]
+
+[[comparison.check]]
+name = "mass"
+mode = "external"
+argv = ["python3", "{config_dir}/check_mass.py"]

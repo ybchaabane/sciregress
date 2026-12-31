@@ -21,9 +21,18 @@ equal. The timing verdict depends on the host and its load.
 
 ## MPI
 
-With MPI installed, set `CC` to a compiler wrapper that invokes
-`mpicc -DUSE_MPI`, or compile the two variants manually using
-`mpicc -DUSE_MPI` in place of `cc`. Add `launcher = ["mpiexec", "-n", "2"]` to both command
-tables. Run the comparison inside an existing allocation. The example exchanges
-one halo value with each periodic neighbor and writes rank-ordered output from
-rank zero, so the two builds can be checked byte for byte.
+With a matching MPI compiler and launcher available, run from the source
+distribution or checkout. On a cluster, run the last two commands inside
+an existing allocation with resources for at least two ranks.
+
+```sh
+sh examples/stencil/build-mpi.sh
+sciregress validate --strict examples/stencil/experiment-mpi.toml
+sciregress run examples/stencil/experiment-mpi.toml
+```
+
+Set `MPICC` if the compiler wrapper is installed under another name.
+Both arms in the sample launch two MPI ranks. The program exchanges one
+halo value with each periodic neighbor and writes rank-ordered output
+from rank zero, so the two builds can be checked byte for byte.
+See [Running inside a Slurm allocation](../../docs/cluster.md) for site launchers.

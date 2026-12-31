@@ -1,0 +1,16 @@
+version = 1
+
+[reference]
+argv = ["{config_dir}/build/reference-mpi", "100000"]
+launcher = ["mpiexec", "-n", "2"]
+
+[candidate]
+argv = ["{config_dir}/build/candidate-mpi", "100000"]
+launcher = ["mpiexec", "-n", "2"]
+
+[timing]
+slowdown_budget = 0.05
+
+[comparison]
+mode = "exact"
+paths = ["result.bin"]
