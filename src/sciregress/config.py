@@ -64,6 +64,7 @@ class Config:
     metric_gates: tuple[MetricGate, ...] = ()
     named_checks: tuple[tuple[str, Comparison], ...] = ()
     retention: str = "all"
+    provenance: dict = field(default_factory=dict)
 
     @property
     def comparisons(self) -> tuple[tuple[str | None, Comparison], ...]:
@@ -367,6 +368,49 @@ def _named_checks(value: object) -> tuple[tuple[str, Comparison], ...]:
     return tuple(checks.items())
 
 
+PROVENANCE_FIELDS = {
+    "experiment",
+    "workload",
+    "hardware",
+    "mpi",
+    "reference_revision",
+    "candidate_revision",
+    "metrics",
+}
+IDENTIFIER = r"[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,127}"
+
+
+def _identifier(value, where):
+    if not isinstance(value, str) or not re.fullmatch(IDENTIFIER, value):
+        raise ConfigError(
+            f"{where} must be a nonempty identifier of at most 128 characters"
+        )
+    return value
+
+
+def _provenance(value):
+    table = _table(value, "provenance", PROVENANCE_FIELDS)
+    declared = {
+        key: _identifier(item, f"provenance.{key}")
+        for key, item in table.items()
+        if key != "metrics"
+    }
+    if "metrics" in table:
+        metrics = table["metrics"]
+        if not isinstance(metrics, dict) or any(
+            not key or key.strip() != key or key == "wall_time" or "\0" in key
+            for key in metrics
+        ):
+            raise ConfigError(
+                "provenance.metrics must map application metric names to identifiers"
+            )
+        declared["metrics"] = {
+            key: _identifier(item, f"provenance.metrics.{key}")
+            for key, item in metrics.items()
+        }
+    return declared
+
+
 def load_config(path: str | Path) -> Config:
     """Load an experiment and reject unsupported fields before it can execute."""
     source = Path(path).expanduser().resolve()
@@ -387,6 +431,7 @@ def load_config(path: str | Path) -> Config:
             "comparison",
             "metrics",
             "artifacts",
+            "provenance",
         },
     )
     if type(document.get("version")) is not int or document["version"] != 1:
@@ -421,4 +466,5 @@ def load_config(path: str | Path) -> Config:
         gates,
         _named_checks(comparison) if named else (),
         retention,
+        _provenance(document.get("provenance", {})),
     )

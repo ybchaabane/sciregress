@@ -3,7 +3,6 @@
 """Orchestrate a pairwise regression experiment and preserve its artifacts."""
 
 import math
-import os
 import socket
 import statistics
 import tempfile
@@ -19,22 +18,9 @@ from .config import Command, Comparison, Config, ConfigError, load_config
 from .execution import execute
 from .metrics import read_metrics
 from .preflight import input_source, preflight_warnings, stage_inputs
+from .provenance import affinity, capture, finish
 from .reports import EXIT_CODES, VERSION, save
 from .timing import judge, judge_gates, plan_pairs
-
-PLACEMENT_VARIABLES = (
-    "SLURM_JOB_ID",
-    "SLURM_STEP_ID",
-    "SLURM_JOB_NUM_NODES",
-    "SLURM_NTASKS",
-    "SLURM_CPUS_PER_TASK",
-    "OMP_NUM_THREADS",
-    "OMP_PLACES",
-    "OMP_PROC_BIND",
-    "CUDA_VISIBLE_DEVICES",
-    "HIP_VISIBLE_DEVICES",
-    "ROCR_VISIBLE_DEVICES",
-)
 
 
 @dataclass(frozen=True)
@@ -45,10 +31,6 @@ class RunResult:
     @property
     def exit_code(self) -> int:
         return EXIT_CODES[self.report["status"]]
-
-
-def _placement(env: dict[str, str]) -> dict[str, str]:
-    return {key: env[key] for key in PLACEMENT_VARIABLES if key in env}
 
 
 def _verdict(report: dict) -> None:
@@ -313,9 +295,12 @@ def run(
         else config_dir / "runs"
     )
     root.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    started = datetime.now(UTC)
+    stamp = started.strftime("%Y%m%dT%H%M%SZ")
     directory = Path(tempfile.mkdtemp(prefix=f"{stamp}-", dir=root))
     commands = {"reference": config.reference, "candidate": config.candidate}
+    cpu_affinity = affinity()
+    provenance = capture(config, commands, cpu_affinity, started)
     planned = list(plan_pairs(config.timing))
     timing_policy = asdict(config.timing)
     if config.metric_gates:
@@ -331,7 +316,8 @@ def run(
         "config": str(config.source),
         "run_id": directory.name,
         "host": socket.gethostname(),
-        "controller_cpu_affinity": sorted(os.sched_getaffinity(0)),
+        "controller_cpu_affinity": cpu_affinity,
+        "provenance": provenance,
         "commands": {
             name: {
                 "argv": command.resolve(config_dir),
@@ -341,7 +327,9 @@ def run(
                     else {}
                 ),
                 "environment_override_names": sorted(command.env),
-                "placement_environment": _placement({**os.environ, **command.env}),
+                "placement_environment": provenance["detected"]["arms"][name][
+                    "placement"
+                ],
             }
             for name, command in commands.items()
         },
@@ -411,6 +399,7 @@ def run(
                         status="error",
                         detail=f"{pair.phase} pair {pair.index}, {arm}: {execution.detail}",
                     )
+                    finish(provenance)
                     save(directory, report)
                     if progress:
                         progress(report["detail"])
@@ -456,6 +445,7 @@ def run(
 
         if len(timed) != config.timing.pairs:
             _verdict(report)
+            finish(provenance)
             save(directory, report)
             return result
         if config.metric_gates:
@@ -494,5 +484,6 @@ def run(
         _verdict(report)
     except (ConfigError, OSError, KeyboardInterrupt) as error:
         report.update(status="error", detail=str(error) or "Interrupted.")
+    finish(provenance)
     save(directory, report)
     return result
