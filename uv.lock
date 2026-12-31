@@ -607,6 +607,16 @@ source = { editable = "." }
 adios2 = [
     { name = "adios2" },
 ]
+all = [
+    { name = "adios2" },
+    { name = "defusedxml" },
+    { name = "h5py" },
+    { name = "netcdf4" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.6.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
 hdf5 = [
     { name = "h5py" },
 ]
@@ -643,8 +653,9 @@ requires-dist = [
     { name = "netcdf4", marker = "extra == 'netcdf'", specifier = ">=1.7.4" },
     { name = "numpy", marker = "extra == 'numpy'", specifier = ">=1.26" },
     { name = "scipy", marker = "extra == 'mat'", specifier = ">=1.15" },
+    { name = "sciregress", extras = ["numpy", "hdf5", "xdmf", "adios2", "netcdf", "mat"], marker = "extra == 'all'" },
 ]
-provides-extras = ["numpy", "hdf5", "adios2", "xdmf", "netcdf", "mat"]
+provides-extras = ["numpy", "hdf5", "adios2", "xdmf", "netcdf", "mat", "all"]
 
 [package.metadata.requires-dev]
 dev = [

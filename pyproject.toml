@@ -29,6 +29,7 @@ adios2 = ["adios2>=2.13.0.3000"]
 xdmf = ["defusedxml>=0.7.1", "h5py>=3.16"]
 netcdf = ["netCDF4>=1.7.4"]
 mat = ["scipy>=1.15", "h5py>=3.16"]
+all = ["sciregress[numpy,hdf5,xdmf,adios2,netcdf,mat]"]
 
 [project.scripts]
 sciregress = "sciregress.cli:main"
