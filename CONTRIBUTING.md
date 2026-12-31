@@ -25,6 +25,9 @@ uv run --no-sync sciregress run --strict examples/stencil/experiment.toml
 
 Keep commits independently reviewable and write imperative Conventional
 Commit subjects. Describe what you verified when opening a pull request.
+Create a development branch from `main`, sign your commits, and open a pull
+request back to `main`. GitHub checks all four supported Python versions before
+merging. Use a merge commit to preserve the signatures on your commits.
 
 Dependabot checks Python dependencies and GitHub Actions weekly. Review its
 pull requests against the CI matrix before merging. When bumping the uv
