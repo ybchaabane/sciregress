@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "sciregress"
-version = "0.1.0.dev0"
+version = "0.1.0rc1"
 description = "Performance and numerical regression checks for scientific executables"
 readme = "README.md"
 requires-python = ">=3.11"

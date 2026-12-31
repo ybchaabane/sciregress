@@ -27,7 +27,7 @@ example and run its experiment:
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install /path/to/sciregress-wheel.whl
+python -m pip install /path/to/sciregress-0.1.0rc1-py3-none-any.whl
 
 mkdir -p examples/stencil/build
 cc -std=c11 -O0 -ffp-contract=off examples/stencil/stencil.c -o examples/stencil/build/reference

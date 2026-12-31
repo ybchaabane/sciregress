@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 draft
+## 0.1.0rc1
 
 - Compare a reference and candidate using randomized measured pairs, warm-ups,
   and explicit performance budgets.
