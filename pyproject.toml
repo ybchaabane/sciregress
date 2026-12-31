@@ -50,7 +50,7 @@ dev = [
 ]
 
 [tool.uv.build-backend]
-source-include = ["README.md", "docs/**", "examples/**", "tests/**", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "uv.lock"]
+source-include = ["README.md", "action.yml", "docs/**", "examples/**", "tests/**", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "uv.lock"]
 source-exclude = ["examples/*/build/**", "examples/*/runs/**", "**/__pycache__/**", "**/*.pyc"]
 
 [tool.ruff]

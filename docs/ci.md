@@ -60,3 +60,39 @@ without applying the verdict.
 See the [report gallery](report-examples.md) and
 [statistical methodology](statistics.md) for what each performance result
 means.
+
+## Reusable Action
+
+The [composite Action](../action.yml) installs Sciregress from the Action
+revision, then executes a config with strict preflight. It uses an isolated
+Python environment on a Linux runner and does not check out or build your
+solver. After checkout and build steps in your own workflow, add:
+
+```yaml
+- name: Compare solver builds
+  id: experiment
+  uses: ybchaabane/sciregress@v0.1.0
+  with:
+    config: benchmarks/experiment.toml
+    extras: hdf5
+    allow-inconclusive: "true"
+    artifact-name: solver-comparison
+```
+
+Use a published tag or a reviewed commit SHA. When testing inside a
+Sciregress checkout, use `uses: ./` instead. Omit `extras` for the
+dependency-free base. The `python-version` input defaults to 3.12.
+
+The step exposes `status`, `exit-code`, and `run-directory`. If output is
+uploaded it also returns `artifact-id`. These outputs report the saved
+verdict before applying the optional exit 2 policy. A preflight error
+returns exit 3 and an empty run directory. The step fails on nonzero exits
+by default. A caller that needs to read outputs after failure can add
+`if: ${{ !cancelled() }}` to a later step.
+
+Providing `artifact-name` uploads the JSON and Markdown summaries before
+applying the verdict. The upload excludes logs and work files. Leave the
+name empty to keep reports on the runner. Use a unique artifact name for
+each matrix entry. Run only trusted configs and executables, and review
+what your command's arguments and validators can put in the saved report
+before opting into uploads.

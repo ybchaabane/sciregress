@@ -1,0 +1,103 @@
+name: Sciregress experiment
+description: Run a scientific regression experiment and return its saved verdict
+inputs:
+  config:
+    description: Experiment TOML path relative to the caller's checkout
+    required: true
+  python-version:
+    description: Supported Python version to use
+    default: "3.12"
+  extras:
+    description: Optional scientific readers to install, as a comma-separated list
+    default: ""
+  artifact-name:
+    description: If set, upload report.json and summary.md under this artifact name
+    default: ""
+  allow-inconclusive:
+    description: Allow a timing verdict of exit 2 without failing this step
+    default: "false"
+outputs:
+  status:
+    description: Saved experiment status, or error if the run produced no report
+    value: ${{ steps.run.outputs.status }}
+  exit-code:
+    description: Sciregress exit code before applying the inconclusive policy
+    value: ${{ steps.run.outputs.exit-code }}
+  run-directory:
+    description: Absolute run directory on the runner, or empty before an experiment starts
+    value: ${{ steps.run.outputs.run-directory }}
+  artifact-id:
+    description: ID of the optional report artifact
+    value: ${{ steps.artifact.outputs.artifact-id }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+    - id: run
+      shell: bash
+      env:
+        SCIREGRESS_CONFIG: ${{ inputs.config }}
+        SCIREGRESS_SOURCE: ${{ github.action_path }}
+        SCIREGRESS_EXTRAS: ${{ inputs.extras }}
+      run: |
+        set -euo pipefail
+        root="$(mktemp -d "$RUNNER_TEMP/sciregress.XXXXXXXX")"
+        requirement="$SCIREGRESS_SOURCE"
+        if [[ -n "$SCIREGRESS_EXTRAS" ]]; then
+          [[ "$SCIREGRESS_EXTRAS" =~ ^(numpy|hdf5|xdmf|adios2|netcdf|mat|all)(,(numpy|hdf5|xdmf|adios2|netcdf|mat|all))*$ ]]
+          requirement+="[$SCIREGRESS_EXTRAS]"
+        fi
+        python -m venv "$root/venv"
+        python="$root/venv/bin/python"
+        "$python" -m pip install "$requirement"
+        rc=0
+        "$python" -m sciregress run --strict --output "$root/runs" -- "$SCIREGRESS_CONFIG" || rc=$?
+        status=error
+        directory=
+        shopt -s nullglob
+        reports=("$root"/runs/*/report.json)
+        if (( ${#reports[@]} == 1 )); then
+          directory="${reports[0]%/report.json}"
+          status="$("$python" - "${reports[0]}" "$rc" <<'PY'
+        import sys
+        from pathlib import Path
+        from sciregress.reports import EXIT_CODES, read_report
+
+        report = read_report(Path(sys.argv[1]).parent)
+        status = report["status"]
+        if EXIT_CODES.get(status) != int(sys.argv[2]):
+            raise SystemExit("Saved report does not match the command exit code.")
+        print(status)
+        PY
+          )"
+        else
+          rc=3
+        fi
+        {
+          printf 'status=%s\n' "$status"
+          printf 'exit-code=%s\n' "$rc"
+          printf 'run-directory=%s\n' "$directory"
+        } >> "$GITHUB_OUTPUT"
+    - id: artifact
+      if: inputs.artifact-name != '' && steps.run.outputs.run-directory != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: |
+          ${{ steps.run.outputs.run-directory }}/report.json
+          ${{ steps.run.outputs.run-directory }}/summary.md
+        if-no-files-found: error
+        retention-days: 7
+    - name: Apply verdict policy
+      shell: bash
+      env:
+        SCIREGRESS_EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+        SCIREGRESS_ALLOW_INCONCLUSIVE: ${{ inputs.allow-inconclusive }}
+      run: |
+        if [[ "$SCIREGRESS_EXIT_CODE" == 2 && "$SCIREGRESS_ALLOW_INCONCLUSIVE" == true ]]; then
+          echo "::warning::Sciregress timing was inconclusive. The saved verdict is exit 2."
+          exit 0
+        fi
+        exit "$SCIREGRESS_EXIT_CODE"
