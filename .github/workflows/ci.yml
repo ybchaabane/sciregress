@@ -72,7 +72,7 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y mpich libmpich-dev
             export HYDRA_LAUNCHER=fork HYDRA_IFACE=lo
-            export UCX_TLS=tcp,self UCX_NET_DEVICES=lo
+            export UCX_TLS=sm,self
             timeout 15s mpiexec -n 2 hostname
             MPICC=mpicc.mpich sh examples/stencil/build-mpi.sh
             sed -i '/^\[timing\]/a timeout_seconds = 20' examples/stencil/experiment-mpi.toml
