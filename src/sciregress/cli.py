@@ -9,6 +9,7 @@ import sys
 from importlib.metadata import version
 
 from .experiment import run, validate_config
+from .history import collect_history, render_history
 from .html_report import render_html
 from .preflight import preflight_warnings
 from .reports import EXIT_CODES, read_report, render
@@ -61,6 +62,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Return the saved experiment's exit code",
     )
+    history = subcommands.add_parser("history", help="Summarize compatible saved runs")
+    history.add_argument("roots", nargs="+", metavar="DIRECTORY")
+    history.add_argument(
+        "--json", action="store_true", help="Print the versioned history index"
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
@@ -108,6 +114,14 @@ def main(argv: list[str] | None = None) -> int:
                         "these gates even with unanimous evidence.",
                         file=sys.stderr,
                     )
+            return 0
+        if args.command == "history":
+            index = collect_history(args.roots)
+            print(
+                json.dumps(index, indent=2)
+                if args.json
+                else render_history(index).rstrip()
+            )
             return 0
         report = read_report(args.run_dir)
         if args.html:

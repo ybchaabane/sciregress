@@ -3,6 +3,7 @@
 """Best-effort controller and executable metadata, outside measured execution."""
 
 import hashlib
+import json
 import os
 import platform
 import re
@@ -70,7 +71,11 @@ def _cpu_model():
 def _accelerators():
     # Cards are visible to the controller, not necessarily to ranks or containers.
     devices = []
-    for card in sorted(Path("/sys/class/drm").glob("card[0-9]*")):
+    try:
+        cards = sorted(Path("/sys/class/drm").glob("card[0-9]*"))
+    except OSError:
+        return None
+    for card in cards:
         if not re.fullmatch(r"card[0-9]+", card.name):
             continue
         try:
@@ -189,6 +194,14 @@ def capture(config, commands, cpu_affinity, started):
             else None,
             "requested_ranks": _rank_request(command.launcher),
             "placement": placement(env),
+            "arguments_sha256": hashlib.sha256(
+                json.dumps(
+                    [command.launcher[1:], command.argv[1:]], ensure_ascii=True
+                ).encode()
+            ).hexdigest(),
+            "staged_inputs": {
+                str(path): _identity(directory / path) for path in command.inputs
+            },
         }
     return {
         "version": 1,
@@ -217,10 +230,13 @@ def capture(config, commands, cpu_affinity, started):
 
 
 def finish(provenance):
-    """Hash small stable executable files after the measured commands finish."""
+    """Hash small stable files after the measured commands finish."""
     for arm in provenance["detected"]["arms"].values():
-        for role in ("executable", "launcher"):
-            identity = arm[role]
+        for identity in (
+            arm["executable"],
+            arm["launcher"],
+            *arm["staged_inputs"].values(),
+        ):
             if not identity or identity["size_bytes"] > IDENTITY_LIMIT:
                 continue
             try:
