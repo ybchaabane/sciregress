@@ -5,6 +5,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from zipfile import BadZipFile
 
+from .adios_bp import compare_bp5
 from .config import Comparison, ConfigError
 from .execution import execute
 from .hdf5 import compare_hdf5
@@ -22,13 +23,18 @@ def check_available(policy: Comparison) -> None:
         raise ConfigError("npz comparison requires the sciregress[numpy] extra")
     if policy.mode == "hdf5" and find_spec("h5py") is None:
         raise ConfigError("hdf5 comparison requires the sciregress[hdf5] extra")
+    if policy.mode == "adios2" and find_spec("adios2") is None:
+        raise ConfigError("adios2 comparison requires the sciregress[adios2] extra")
 
 
-def _output(directory: Path, path: Path) -> Path:
+def _output(directory: Path, path: Path, *, archive: bool = False) -> Path:
     file = (directory / path).resolve()
     if not file.is_relative_to(directory.resolve()):
         raise ValueError("output points outside the command directory")
-    if not file.is_file():
+    if archive:
+        if not file.is_dir():
+            raise ValueError("output must be a BP5 archive directory")
+    elif not file.is_file():
         raise ValueError("output file is missing or is not a regular file")
     return file
 
@@ -101,13 +107,16 @@ def compare(
         )
         return Check(verdict, [{"status": result.status, "detail": result.detail}])
 
-    if policy.mode == "hdf5":
+    if policy.mode in {"hdf5", "adios2"}:
         (path,) = policy.paths
         try:
+            archive = policy.mode == "adios2"
             left, right = (
-                _output(directory, path) for directory in (reference, candidate)
+                _output(directory, path, archive=archive)
+                for directory in (reference, candidate)
             )
-            details = compare_hdf5(left, right, policy)
+            comparator = compare_bp5 if archive else compare_hdf5
+            details = comparator(left, right, policy)
         except (ImportError, OSError, RuntimeError, TypeError, ValueError) as error:
             return Check(
                 "error",

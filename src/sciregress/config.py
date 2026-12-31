@@ -46,6 +46,8 @@ class Comparison:
     rtol: float = 0.0
     allow_matching_nan: bool = False
     datasets: tuple[str, ...] = ()
+    variables: tuple[str, ...] = ()
+    steps: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -209,6 +211,7 @@ def _comparison(value: object) -> Comparison:
         "npz": {"paths", "atol", "rtol", "allow_matching_nan"},
         "external": {"argv"},
         "hdf5": {"path", "datasets", "atol", "rtol", "allow_matching_nan"},
+        "adios2": {"path", "variables", "steps", "atol", "rtol", "allow_matching_nan"},
     }
     if not isinstance(value, dict) or not isinstance(value.get("mode"), str):
         raise ConfigError("comparison.mode is required; use 'none' for timing only")
@@ -221,7 +224,9 @@ def _comparison(value: object) -> Comparison:
     if mode == "none":
         return Comparison(mode)
 
-    raw_paths = [table.get("path")] if mode == "hdf5" else table.get("paths")
+    raw_paths = (
+        [table.get("path")] if mode in {"hdf5", "adios2"} else table.get("paths")
+    )
     paths = tuple(Path(item) for item in _strings(raw_paths, "comparison output paths"))
     if any(
         path.is_absolute() or path == Path(".") or ".." in path.parts for path in paths
@@ -238,6 +243,8 @@ def _comparison(value: object) -> Comparison:
     if type(table.get("allow_matching_nan", False)) is not bool:
         raise ConfigError("comparison.allow_matching_nan must be a boolean")
     datasets = ()
+    variables = ()
+    steps = None
     if mode == "hdf5":
         datasets = _strings(table.get("datasets"), "comparison.datasets")
         if len(set(datasets)) != len(datasets) or any(
@@ -248,6 +255,19 @@ def _comparison(value: object) -> Comparison:
             raise ConfigError(
                 "comparison.datasets must contain unique absolute HDF5 dataset paths"
             )
+    if mode == "adios2":
+        variables = _strings(table.get("variables"), "comparison.variables")
+        if len(set(variables)) != len(variables) or any(not name for name in variables):
+            raise ConfigError(
+                "comparison.variables must contain unique nonempty ADIOS2 variable names"
+            )
+        if "steps" in table:
+            bounds = table["steps"]
+            if not isinstance(bounds, list) or len(bounds) != 2:
+                raise ConfigError("comparison.steps must be [start, stop]")
+            start = _integer(bounds[0], "comparison.steps start", 0)
+            stop = _integer(bounds[1], "comparison.steps stop", start + 1)
+            steps = (start, stop)
     return Comparison(
         mode,
         paths=paths,
@@ -255,6 +275,8 @@ def _comparison(value: object) -> Comparison:
         rtol=_number(table.get("rtol"), "comparison.rtol"),
         allow_matching_nan=table.get("allow_matching_nan", False),
         datasets=datasets,
+        variables=variables,
+        steps=steps,
     )
 
 

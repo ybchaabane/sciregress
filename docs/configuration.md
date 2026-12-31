@@ -103,6 +103,37 @@ externally stored datasets are unsupported. Use a named external validator
 if the comparison depends on application metadata or an unsupported
 layout.
 
+## ADIOS2 BP5 variables
+
+Install `sciregress[adios2]` to compare completed local BP5 archives.
+Select global numeric arrays or scalars explicitly:
+
+```toml
+[[comparison.check]]
+name = "fields"
+mode = "adios2"
+path = "results.bp"
+variables = ["electric", "step"]
+steps = [0, 4]
+atol = 1e-10
+rtol = 1e-6
+```
+
+Omit `steps` to compare every archive step. The optional range uses a
+zero-based inclusive start and exclusive stop. Both archives must contain
+the requested steps. Each selected variable must be present at each
+selected step with matching shape and logical dtype. Global arrays may
+have different producer block layouts. The comparison reads bounded
+spatial windows and records the failing step and slice.
+
+Missing steps or variables and shape, dtype or value differences are
+mismatches. Unreadable archives, local arrays or values, unsupported
+types, incomplete/live streams, linked archive data, and other BP engine
+formats are outside the supported reader. The reader uses ADIOS2 2.13
+Python bindings. Availability of the optional dependency depends on the
+target Python and platform. An external validator can be used where a
+supported binding cannot be installed.
+
 ## Application metrics and explicit gates
 
 Each arm may set one metric source. The runner reads or extracts metrics

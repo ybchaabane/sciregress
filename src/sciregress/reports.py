@@ -118,6 +118,8 @@ def render(report: dict) -> str:
             location = f"{name} ({location})"
         if member := details.get("array", details.get("dataset")):
             location += f" ({member})"
+        if "step" in details:
+            location += f", archive step {details['step']}"
         lines += [
             f"{'Output check error' if pair['status'] == 'error' else 'First failing output check'} "
             f"— timed pair {pair['pair']}, {location}: {details.get('status', pair['status'])}",

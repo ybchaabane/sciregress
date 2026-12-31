@@ -25,6 +25,7 @@ classifiers = [
 [project.optional-dependencies]
 numpy = ["numpy>=1.26"]
 hdf5 = ["h5py>=3.16"]
+adios2 = ["adios2>=2.13.0.3000"]
 
 [project.scripts]
 sciregress = "sciregress.cli:main"
