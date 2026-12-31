@@ -3,7 +3,8 @@
 **Check that a scientific code change stays within its performance budget and
 preserves the outputs you care about.**
 
-Sciregress grew from an internal A/B runner into a standalone tool for comparing scientific executables.
+Sciregress started as an internal A/B runner for scientific executables.
+It grew into a standalone tool for comparing scientific executables.
 
 Use it to review a solver optimization, compare compiler or MPI settings, or
 check a new backend against an established implementation. For example, gate
@@ -20,15 +21,20 @@ python3.12 -m venv .venv
 . .venv/bin/activate
 ```
 
-For a release available from PyPI, run `python -m pip install sciregress`.
-To install a release candidate distributed as a wheel, run
-`python -m pip install /path/to/sciregress-0.1.0rc2-py3-none-any.whl`.
-In an unpacked source distribution or repository checkout, use
-`python -m pip install .`.
+Install the candidate wheel, or append an extra to the wheel path for
+the output format you plan to compare:
 
-The base package has no runtime dependencies. Install the extra for
-your output format, for example `python -m pip install 'sciregress[hdf5]'`
-for an index release or `python -m pip install '.[hdf5]'` from source.
+```sh
+python -m pip install /path/to/sciregress-0.1.0rc3-py3-none-any.whl
+python -m pip install '/path/to/sciregress-0.1.0rc3-py3-none-any.whl[hdf5]'
+```
+
+In an unpacked source distribution or checkout, use
+`python -m pip install .` or `python -m pip install '.[hdf5]'`.
+Once a release is available on PyPI, use `python -m pip install sciregress`
+or `python -m pip install 'sciregress[hdf5]'`.
+
+The base package has no runtime dependencies.
 The available extras are `numpy` (NPZ), `hdf5`, `xdmf`, `adios2` (BP5),
 `netcdf`, and `mat`.
 
@@ -107,10 +113,10 @@ The Python API exposes `sciregress.run(config_path)` and
 
 The same guides are included under `docs/` in the source distribution.
 
-- [Configuration and report reference](https://github.com/ybchaabane/sciregress/blob/main/docs/configuration.md)
-- [CI integration and artifact upload](https://github.com/ybchaabane/sciregress/blob/main/docs/ci.md)
-- [Running inside a Slurm allocation](https://github.com/ybchaabane/sciregress/blob/main/docs/cluster.md)
-- [Serial and MPI stencil example](https://github.com/ybchaabane/sciregress/blob/main/examples/stencil/README.md)
+- [Configuration and report reference](docs/configuration.md)
+- [CI integration and artifact upload](docs/ci.md)
+- [Running inside a Slurm allocation](docs/cluster.md)
+- [Serial and MPI stencil example](examples/stencil/README.md)
 
 ## Development
 
@@ -124,4 +130,4 @@ uv run --no-sync pytest
 uv build --no-sources
 ```
 
-[Apache License 2.0](https://github.com/ybchaabane/sciregress/blob/main/LICENSE).
+[Apache License 2.0](LICENSE).

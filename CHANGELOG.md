@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0rc3 (2026-12-31)
+
+- Document installing wheel extras locally and in CI.
+- Link README guides and the license to the files in the source archive.
+
 ## 0.1.0rc2 (2026-12-31)
 
 - Ship the docs, examples, tests, and contributor guide in the source distribution. CI runs the stencil from those packaged files.
