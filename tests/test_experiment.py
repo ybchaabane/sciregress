@@ -9,6 +9,7 @@ import pytest
 
 from sciregress import read_report, run
 from sciregress.cli import main
+from sciregress.config import ConfigError
 
 
 def _config(tmp_path, candidate, *, mode="exact"):
@@ -172,6 +173,43 @@ def test_validate_warns_about_missing_launchers_and_paths(tmp_path, capsys):
     assert "missing-input" in warnings
     assert main(["validate", str(config), "--strict"]) == 3
     assert not (tmp_path / "runs").exists()
+
+    output = tmp_path / "custom-runs"
+    capsys.readouterr()
+    assert main(["run", str(config), "--strict", "--output", str(output)]) == 3
+    assert "missing-mpi" in capsys.readouterr().err
+    assert not output.exists()
+    with pytest.raises(ConfigError, match="missing-mpi"):
+        run(config, strict=True)
+    assert not (tmp_path / "runs").exists()
+
+    assert main(["run", str(config)]) == 3
+    warnings, start, _ = capsys.readouterr().err.partition("Running")
+    assert start and "warning: candidate launcher" in warnings
+    assert (tmp_path / "runs").exists()
+
+
+def test_preflight_explains_relative_executable_resolution(tmp_path, capsys):
+    executable = tmp_path / "solver"
+    executable.write_text("#!/bin/sh\nprintf '%s' reference > result\n")
+    executable.chmod(0o755)
+    config = _config(tmp_path, "pass")
+    text = config.read_text().splitlines()
+    candidate_argv = text.index("[candidate]") + 1
+    text[candidate_argv] = 'argv = ["./solver"]'
+    config.write_text("\n".join(text))
+
+    assert main(["validate", str(config), "--strict"]) == 3
+    error = capsys.readouterr().err
+    assert "exists beside the config" in error
+    assert "{config_dir}/solver" in error
+    assert "stage 'solver' in inputs" in error
+
+    text.insert(candidate_argv + 1, 'inputs = ["solver"]')
+    config.write_text("\n".join(text))
+    assert main(["validate", str(config), "--strict"]) == 0
+    assert capsys.readouterr().err == ""
+    assert run(config, strict=True).exit_code == 0
 
 
 def test_stages_independent_input_copies(tmp_path):

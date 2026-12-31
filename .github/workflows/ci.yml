@@ -46,7 +46,7 @@ jobs:
           source .venv/bin/activate
           python -m pip install "$sdist"
           sh examples/stencil/build.sh
-          sciregress validate examples/stencil/experiment.toml
+          sciregress validate --strict examples/stencil/experiment.toml
           rc=0
           sciregress run examples/stencil/experiment.toml || rc=$?
           test "$rc" -eq 0 || test "$rc" -eq 2
@@ -68,5 +68,43 @@ jobs:
           assert report["comparison"]["status"] == "match", report["comparison"]
           assert len(report["comparison"]["pairs"]) == 12
           PY
+          if [[ "${{ matrix.python }}" == "3.12" ]]; then
+            python -m pip install mpich==5.0.2
+            sh examples/stencil/build-mpi.sh
+            for example in examples/stencil/experiment-mpi.toml examples/diffusion/experiment.toml; do
+              sciregress validate --strict "$example"
+              rc=0
+              sciregress run --strict "$example" --output "$unpacked/working-runs" || rc=$?
+              test "$rc" -eq 0 || test "$rc" -eq 2
+            done
+
+            cp -R examples/diffusion "$unpacked/zero-pulse"
+            sed -i 's/field\[len(field) \/\/ 2\] = 1\.0/field[len(field) \/\/ 2] = 0.0/' "$unpacked/zero-pulse/solve.py"
+            rc=0
+            sciregress run --strict "$unpacked/zero-pulse/experiment.toml" --output "$unpacked/failing-runs" || rc=$?
+            test "$rc" -eq 1
+
+            python - "$unpacked" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          working_reports = list((root / "working-runs").glob("*/report.json"))
+          assert len(working_reports) == 2
+          for path in working_reports:
+              comparison = json.loads(path.read_text())["comparison"]
+              assert comparison["status"] == "match", comparison
+              assert len(comparison["pairs"]) == 12
+
+          failed, = (root / "failing-runs").glob("*/report.json")
+          comparison = json.loads(failed.read_text())["comparison"]
+          assert comparison["status"] == "mismatch", comparison
+          assert len(comparison["pairs"]) == 12
+          for pair in comparison["pairs"]:
+              assert pair["checks"]["field"]["status"] == "match", pair
+              assert pair["checks"]["mass"]["status"] == "mismatch", pair
+          PY
+          fi
       - if: matrix.python == '3.12'
         run: uvx --from twine==7.0.0 twine check --strict dist/*

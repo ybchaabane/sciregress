@@ -7,7 +7,8 @@
 | An MPI rank remains after timeout or cancellation | Sciregress stops the local process group. Check the launcher and scheduler for ranks placed outside that group. Confirm the job or step has stopped before deleting its data. |
 | A successful pair's output is gone | With `retention = "failures"`, successful work is removed after checking. The report, command logs, and validator logs remain. Use `retention = "all"` for a run where the fields themselves are needed. |
 | The application sees EOF | It receives `/dev/null` as stdin. Stage the input file and use an application file option or a wrapper that redirects from that file. |
-| Preflight succeeds but launch fails | Read the warnings on stderr. Use `sciregress validate --strict FILE` to make local executable and config-relative path warnings fatal. Run it in the same environment or allocation as the experiment when possible. A later compute node, module setup, executable revision, or launcher can behave differently. |
+| Preflight succeeds but launch fails | Read the warnings on stderr from `validate` or `run`. Use `sciregress run --strict FILE` to stop on those warnings before creating a run directory. Run preflight in the target environment or allocation when possible. Compute nodes, modules, and launchers can behave differently. |
+| `./solver` exists beside the TOML but fails to launch | The command starts in its own work directory. Use `{config_dir}/solver` to launch the file beside the TOML, or list `solver` in the arm's `inputs` to copy it before each run. |
 | The progress line says `comparison: pending` | With full retention, all measured commands finish before output validation. The CLI reports each later comparison as it finishes. Compact retention validates each pair before starting the next one. |
 
 To reopen saved evidence in CI, use `sciregress report RUN_DIR --exit-code`.

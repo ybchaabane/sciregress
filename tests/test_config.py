@@ -49,6 +49,16 @@ def test_loads_version_one_and_resolves_command_paths(tmp_path):
         ('mode = "exact"', 'mode = "npz"', "must have the .npz suffix"),
         ('paths = ["result.bin"]', 'paths = ["../escape"]', "relative"),
         (
+            "[candidate]",
+            '[candidate]\ninputs = ["../secret"]',
+            "relative to the config directory",
+        ),
+        (
+            "[comparison]",
+            '[timing]\ncompare_warmups = "true"\n[comparison]',
+            "compare_warmups must be a boolean",
+        ),
+        (
             'paths = ["result.bin"]',
             'paths = ["result.bin", "./result.bin"]',
             "duplicate",

@@ -26,13 +26,13 @@ flowchart LR
 - name: Install Sciregress
   shell: bash
   env:
-    SCIREGRESS_REQUIREMENT: "/path/to/sciregress-0.1.0rc4-py3-none-any.whl[hdf5]"
+    SCIREGRESS_REQUIREMENT: "/path/to/sciregress-0.1.0rc5-py3-none-any.whl[hdf5]"
   run: python -m pip install "$SCIREGRESS_REQUIREMENT"
 
 - name: Compare reference and candidate
   shell: bash
   run: |
-    sciregress validate benchmarks/experiment.toml
+    sciregress validate --strict benchmarks/experiment.toml
     sciregress run benchmarks/experiment.toml --output sciregress-runs
 
 - name: Save regression evidence
@@ -73,5 +73,7 @@ project's needs. [GitHub Actions workflow artifacts](https://docs.github.com/en/
 - An execution or validator error includes the failed command or check and
   pointers to its logs.
 
-Use `sciregress report RUN_DIR` to reopen a saved experiment without executing
-it. See the [timing examples and configuration reference](configuration.md).
+Use `sciregress report RUN_DIR --exit-code` to reopen an uploaded report and
+return the saved verdict as the process exit code. Omit `--exit-code` to
+render the report without applying its verdict.
+See the [timing examples and configuration reference](configuration.md).

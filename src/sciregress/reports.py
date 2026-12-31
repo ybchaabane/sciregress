@@ -12,6 +12,8 @@ VERSION = 1
 
 
 EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 2, "error": 3}
+CHECK_STATUSES = {"match", "mismatch", "skipped", "error"}
+TIMING_STATUSES = {"within_budget", "regressed", "inconclusive"}
 
 
 def _field(record, key, expected, location):
@@ -26,6 +28,8 @@ def _field(record, key, expected, location):
 
 
 def _timing_fields(timing, location, *, gated):
+    allowed = TIMING_STATUSES if gated else TIMING_STATUSES | {"informational"}
+    _status(timing, location, allowed)
     numeric = (int, float)
     keys = ["median_ratio"]
     if gated:
@@ -35,7 +39,13 @@ def _timing_fields(timing, location, *, gated):
     for key in keys:
         if not math.isfinite(_field(timing, key, numeric, location)):
             raise ValueError(f"{location}.{key}: expected finite number")
-    _field(timing, "status", (str,), location)
+
+
+def _status(record, location, allowed):
+    status = _field(record, "status", (str,), location)
+    if status not in allowed:
+        raise ValueError(f"{location}.status: unknown value {status!r}")
+    return status
 
 
 def _check_fields(check, location):
@@ -44,7 +54,7 @@ def _check_fields(check, location):
         for key in ("path", "detail"):
             if key in detail:
                 _field(detail, key, (str,), location + ".details")
-    return _field(check, "status", (str,), location)
+    return _status(check, location, CHECK_STATUSES)
 
 
 def _validate_report(report):
@@ -61,7 +71,7 @@ def _validate_report(report):
             _field(attempt, "directory", (str,), "attempt")
 
     comparison = _field(report, "comparison", (dict,), "report")
-    _field(comparison, "status", (str,), "comparison")
+    _status(comparison, "comparison", CHECK_STATUSES | {"not_run"})
     named = _field(comparison, "mode", (str,), "comparison") == "named"
     checks = _field(comparison, "checks", (dict,), "comparison") if named else {}
     for pair_list in ("pairs", "warmup_pairs"):
@@ -69,7 +79,7 @@ def _validate_report(report):
             continue
         for pair in _field(comparison, pair_list, (list,), "comparison"):
             _field(pair, "pair", (int,), "comparison pair")
-            pair_status = _field(pair, "status", (str,), "comparison pair")
+            pair_status = _status(pair, "comparison pair", CHECK_STATUSES)
             if named:
                 results = _field(pair, "checks", (dict,), "comparison pair")
                 statuses = set()
@@ -94,7 +104,9 @@ def _validate_report(report):
             for arm in ("reference", "candidate"):
                 _field(pair, arm, (dict,), "metric pair")
         if gates:
-            _field(metrics, "gate_status", (str, type(None)), "metrics")
+            gate_status = _field(metrics, "gate_status", (str, type(None)), "metrics")
+            if gate_status not in TIMING_STATUSES | {"error", None}:
+                raise ValueError(f"metrics.gate_status: unknown value {gate_status!r}")
             verdicts = _field(metrics, "verdicts", (dict,), "metrics")
             for gate in gates:
                 name = _field(gate, "name", (str,), "metric gate")

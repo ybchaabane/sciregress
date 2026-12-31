@@ -7,6 +7,7 @@ import os
 import socket
 import statistics
 import tempfile
+import warnings
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -295,9 +296,16 @@ def run(
     *,
     output_root: str | Path | None = None,
     progress: Callable[[str], None] | None = None,
+    strict: bool = False,
 ) -> RunResult:
     """Execute an experiment and return its saved report and CI exit code."""
-    config = validate_config(config_path)
+    config = validate_config(config_path, strict=strict)
+    if not strict:
+        for warning in preflight_warnings(config):
+            if progress is None:
+                warnings.warn(warning, stacklevel=2)
+            else:
+                progress(f"warning: {warning}")
     config_dir = config.source.parent
     root = (
         Path(output_root).expanduser().resolve()

@@ -38,11 +38,12 @@ def main(argv: list[str] | None = None) -> int:
         "validate", help="Check an experiment configuration without running commands"
     )
     validator.add_argument("config")
-    validator.add_argument(
-        "--strict",
-        action="store_true",
-        help="Treat local executable and path warnings as errors",
-    )
+    for subcommand in (runner, validator):
+        subcommand.add_argument(
+            "--strict",
+            action="store_true",
+            help="Treat local executable and path warnings as errors",
+        )
     reporter = subcommands.add_parser(
         "report", help="Read a previously saved experiment"
     )
@@ -63,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
                 result = run(
                     args.config,
                     output_root=args.output,
+                    strict=args.strict,
                     progress=lambda message: print(
                         message, file=sys.stderr, flush=True
                     ),

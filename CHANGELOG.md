@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0rc5 (2026-12-31)
+
+- Warn about local paths before a run and add `run --strict` to stop before creating artifacts.
+- Explain how to launch or stage executables located beside the experiment file.
+- Reject unknown comparison and timing statuses when reopening a saved report.
+- Run the packaged diffusion and two-rank MPI examples in CI.
+
 ## 0.1.0rc4 (2026-12-31)
 
 - Show pair progress and return saved verdicts with `report --exit-code`.

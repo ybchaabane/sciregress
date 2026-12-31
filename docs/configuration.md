@@ -4,7 +4,10 @@ Run `sciregress validate experiment.toml` before an experiment to check the
 TOML and installed comparison dependencies. The preflight creates no run
 directory and launches no commands. It warns about missing executables,
 launchers, and path arguments written as `{config_dir}/…` or
-`--option={config_dir}/…`. Use `--strict` to make those warnings fatal.
+`--option={config_dir}/…`. Both `validate` and `run` print these warnings.
+Use `--strict` with either command to treat warnings as errors.
+`run --strict` stops before creating a run directory.
+
 Preflight checks the current environment and cannot infer whether an
 argument denotes an intended output. Run in the target environment to
 check launcher behavior and generated outputs.
@@ -25,9 +28,13 @@ Each command table takes:
   For example, `inputs = ["mesh/case.json"]` creates `mesh/case.json` in
   each work directory. Each execution gets its own copy.
 
-Each execution starts in a fresh work directory with any declared inputs staged. Use `{config_dir}` in
-launcher, command or external validator arguments to refer to files beside
-the TOML. Argument arrays are passed directly to the process. Commands,
+Each execution starts in a fresh work directory with any declared inputs
+staged. Use `{config_dir}` in launcher, command or external validator
+arguments to refer to files beside the TOML. For example, use
+`{config_dir}/solver` to launch a binary beside the TOML, or stage it with
+`inputs = ["solver"]` and set `argv = ["./solver"]` in the same arm.
+
+Argument arrays are passed directly to the process. Commands,
 metric extractors and external validators get `/dev/null` as stdin. Wrap
 commands that need stdin to open the input file explicitly.
 

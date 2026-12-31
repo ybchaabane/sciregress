@@ -36,8 +36,8 @@ Install the candidate wheel, or append an extra to the wheel path for
 the output format you plan to compare:
 
 ```sh
-python -m pip install /path/to/sciregress-0.1.0rc4-py3-none-any.whl
-python -m pip install '/path/to/sciregress-0.1.0rc4-py3-none-any.whl[hdf5]'
+python -m pip install /path/to/sciregress-0.1.0rc5-py3-none-any.whl
+python -m pip install '/path/to/sciregress-0.1.0rc5-py3-none-any.whl[hdf5]'
 ```
 
 In an unpacked source distribution or checkout, use
@@ -66,7 +66,7 @@ unpacked source distribution or checkout:
 
 ```sh
 sh examples/stencil/build.sh
-sciregress validate examples/stencil/experiment.toml
+sciregress validate --strict examples/stencil/experiment.toml
 sciregress run examples/stencil/experiment.toml
 ```
 
@@ -159,7 +159,9 @@ saved = read_report(result.directory)
 | `RunResult.exit_code` | The experiment's CI exit code |
 
 `validate_config()` returns the parsed configuration without running the
-commands. `read_report()` validates and returns a saved report dictionary.
+commands. Pass `strict=True` to `run()` to reject local path warnings before
+creating a run directory. `read_report()` validates and returns a saved report
+dictionary.
 Use `sciregress report RUN_DIR --exit-code` to reuse a saved verdict from the CLI.
 
 ## Guides

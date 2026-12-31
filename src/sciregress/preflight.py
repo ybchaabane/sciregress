@@ -31,7 +31,7 @@ def stage_inputs(inputs: tuple[Path, ...], config_dir: Path, work: Path) -> None
         shutil.copy2(source, destination)
 
 
-def _path_warnings(argv, label, config_dir, env, inputs=()):
+def _path_warnings(argv, label, config_dir, env, inputs=None):
     if not argv:
         return
     original = argv[0]
@@ -50,7 +50,7 @@ def _path_warnings(argv, label, config_dir, env, inputs=()):
                 if not Path(directory).is_absolute()
             ]
     staged = any(
-        candidate in inputs and os.access(config_dir / candidate, os.X_OK)
+        candidate in (inputs or ()) and os.access(config_dir / candidate, os.X_OK)
         for candidate in candidates
     )
     absolute_path = os.pathsep.join(
@@ -62,7 +62,22 @@ def _path_warnings(argv, label, config_dir, env, inputs=()):
         ("/" in executable and not Path(executable).is_absolute())
         or shutil.which(executable, path=absolute_path) is None
     ):
-        yield f"{label}: executable {executable!r} was not found or is not executable"
+        path = Path(executable)
+        if (
+            "/" in executable
+            and not path.is_absolute()
+            and ".." not in path.parts
+            and (config_dir / path).is_file()
+        ):
+            hint = f"Use {CONFIG_DIR}/{path.as_posix()}"
+            if inputs is not None:
+                hint += f" or stage {path.as_posix()!r} in inputs"
+            yield (
+                f"{label}: {executable!r} exists beside the config, but the command "
+                f"starts in a fresh work directory. {hint}."
+            )
+        else:
+            yield f"{label}: executable {executable!r} was not found or is not executable"
     for arg in argv[1:]:
         value = arg.partition("=")[2] if arg.startswith("-") and "=" in arg else arg
         if not value.startswith(f"{CONFIG_DIR}/"):

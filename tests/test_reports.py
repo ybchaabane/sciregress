@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 from pathlib import Path
+
+import pytest
 
 from sciregress.cli import main
 
@@ -19,8 +22,6 @@ def test_replays_version_one_report_with_timing_evidence(capsys):
 
 
 def test_report_exit_code_and_unknown_keys(tmp_path, capsys):
-    import json
-
     fixture = Path(__file__).parent / "fixtures" / "report-v1" / "report.json"
     report = json.loads(fixture.read_text())
     report["future_field"] = {"ok": True}
@@ -49,3 +50,14 @@ def test_invalid_report_reports_its_path_and_field(tmp_path, capsys):
         error = capsys.readouterr().err
         assert str(path) in error and expected in error
         assert "Traceback" not in error
+
+
+@pytest.mark.parametrize("section", ["comparison", "timing"])
+def test_report_rejects_unknown_verdict_status(tmp_path, capsys, section):
+    fixture = Path(__file__).parent / "fixtures" / "report-v1" / "report.json"
+    report = json.loads(fixture.read_text())
+    report[section]["status"] = "unexpected"
+    (tmp_path / "report.json").write_text(json.dumps(report))
+
+    assert main(["report", str(tmp_path)]) == 3
+    assert f"{section}.status: unknown value 'unexpected'" in capsys.readouterr().err
