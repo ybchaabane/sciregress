@@ -71,3 +71,28 @@ def test_report_rejects_unknown_attempt_status(tmp_path, capsys):
 
     assert main(["report", str(tmp_path)]) == 3
     assert "report.attempts[0].status: unknown value" in capsys.readouterr().err
+
+
+def test_offline_html_replays_old_report_and_escapes_bounded_local_logs(
+    tmp_path, capsys
+):
+    fixture = Path(__file__).parent / "fixtures" / "report-v1" / "report.json"
+    report = json.loads(fixture.read_text())
+    report["detail"] = "<script>unsafe()</script>"
+    run_dir = tmp_path / "run"
+    work = run_dir / "timed/1/reference"
+    work.mkdir(parents=True)
+    (run_dir / "report.json").write_text(json.dumps(report))
+    (work / "stdout.log").write_text("<script>from_log()</script>" + "x" * 4100)
+    outside = tmp_path / "outside.log"
+    outside.write_text("outside-only")
+    (work / "stderr.log").symlink_to(outside)
+
+    assert main(["report", str(run_dir), "--html", "--exit-code"]) == 2
+    html = capsys.readouterr().out
+    assert html.startswith("<!doctype html>")
+    assert "Paired ratios" in html and "budget boundary at 1.05" in html
+    assert "&lt;script&gt;unsafe()" in html and "&lt;script&gt;from_log()" in html
+    assert "[preview truncated]" in html
+    assert "<script>" not in html and "outside-only" not in html
+    assert "Unavailable in this report." in html

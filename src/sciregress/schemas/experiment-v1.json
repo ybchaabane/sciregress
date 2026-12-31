@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sciregress:experiment:1",
+  "title": "Sciregress experiment v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "reference": {
+      "$ref": "#/$defs/command"
+    },
+    "candidate": {
+      "$ref": "#/$defs/command"
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "pairs": {
+          "type": "integer",
+          "minimum": 5
+        },
+        "warmup_pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slowdown_budget": {
+          "type": "number",
+          "minimum": 0
+        },
+        "timeout_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "compare_warmups": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "comparison": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/comparison"
+            },
+            {
+              "not": {
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "array",
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/comparison"
+                  },
+                  {
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "mode": {
+                        "not": {
+                          "const": "none"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "check"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "gate": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gate"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "gate"
+      ],
+      "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "retention": {
+          "enum": [
+            "all",
+            "failures"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "$ref": "#/$defs/declared"
+    }
+  },
+  "required": [
+    "version",
+    "reference",
+    "candidate",
+    "comparison"
+  ],
+  "additionalProperties": false,
+  "not": {
+    "required": [
+      "metrics",
+      "timing"
+    ],
+    "properties": {
+      "timing": {
+        "required": [
+          "slowdown_budget"
+        ]
+      }
+    }
+  },
+  "description": "JSON representation of parsed experiment TOML. Sciregress validate also checks semantic constraints and runtime prerequisites.",
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,127}$"
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!\\.$)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$"
+    },
+    "argv": {
+      "type": "array",
+      "minItems": 1,
+      "prefixItems": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\u0000]+$"
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\u0000]*$"
+      }
+    },
+    "command": {
+      "type": "object",
+      "properties": {
+        "argv": {
+          "$ref": "#/$defs/argv"
+        },
+        "launcher": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/argv"
+            },
+            {
+              "const": []
+            }
+          ]
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[^=\\u0000]+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          }
+        },
+        "metrics_path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "metrics_extractor": {
+          "$ref": "#/$defs/argv"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/relativePath"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "argv"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "metrics_path",
+          "metrics_extractor"
+        ]
+      }
+    },
+    "gate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+        },
+        "direction": {
+          "enum": [
+            "lower",
+            "higher"
+          ]
+        },
+        "budget": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "direction",
+        "budget"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "higher"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "budget": {
+                "exclusiveMaximum": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "wall_time"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "direction": {
+                "const": "lower"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "comparison": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/relativePath"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "argv": {
+          "$ref": "#/$defs/argv"
+        },
+        "atol": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rtol": {
+          "type": "number",
+          "minimum": 0
+        },
+        "allow_matching_nan": {
+          "type": "boolean"
+        },
+        "datasets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/[^/]+(?:/[^/]+)*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "mode": {
+              "const": "none"
+            }
+          },
+          "required": [],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "exact"
+            }
+          },
+          "required": [
+            "paths"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "paths"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "external"
+            }
+          },
+          "required": [
+            "argv"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "argv"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "npz"
+            },
+            "paths": {
+              "items": {
+                "pattern": "\\.npz$"
+              }
+            }
+          },
+          "required": [
+            "paths",
+            "atol",
+            "rtol"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "paths",
+              "atol",
+              "rtol",
+              "allow_matching_nan"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "hdf5"
+            }
+          },
+          "required": [
+            "path",
+            "atol",
+            "rtol",
+            "datasets"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "path",
+              "atol",
+              "rtol",
+              "datasets",
+              "allow_matching_nan"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "adios2"
+            }
+          },
+          "required": [
+            "path",
+            "atol",
+            "rtol",
+            "variables"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "path",
+              "atol",
+              "rtol",
+              "variables",
+              "allow_matching_nan",
+              "steps"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "xdmf"
+            }
+          },
+          "required": [
+            "path",
+            "atol",
+            "rtol"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "path",
+              "atol",
+              "rtol",
+              "allow_matching_nan"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "netcdf"
+            }
+          },
+          "required": [
+            "path",
+            "atol",
+            "rtol",
+            "variables"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "path",
+              "atol",
+              "rtol",
+              "variables",
+              "allow_matching_nan"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "mat"
+            }
+          },
+          "required": [
+            "path",
+            "atol",
+            "rtol",
+            "variables"
+          ],
+          "propertyNames": {
+            "enum": [
+              "mode",
+              "name",
+              "path",
+              "atol",
+              "rtol",
+              "variables",
+              "allow_matching_nan"
+            ]
+          }
+        }
+      ]
+    },
+    "declared": {
+      "type": "object",
+      "properties": {
+        "experiment": {
+          "$ref": "#/$defs/identifier"
+        },
+        "workload": {
+          "$ref": "#/$defs/identifier"
+        },
+        "hardware": {
+          "$ref": "#/$defs/identifier"
+        },
+        "mpi": {
+          "$ref": "#/$defs/identifier"
+        },
+        "reference_revision": {
+          "$ref": "#/$defs/identifier"
+        },
+        "candidate_revision": {
+          "$ref": "#/$defs/identifier"
+        },
+        "metrics": {
+          "type": "object",
+          "propertyNames": {
+            "allOf": [
+              {
+                "type": "string",
+                "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+              },
+              {
+                "not": {
+                  "const": "wall_time"
+                }
+              }
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/identifier"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

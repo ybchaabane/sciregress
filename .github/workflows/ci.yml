@@ -171,3 +171,58 @@ jobs:
           fi
       - if: matrix.python == '3.12'
         run: uvx --from twine==7.0.0 twine check --strict dist/*
+
+  action-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh examples/stencil/build.sh
+      - name: Save a real experiment through the composite action
+        id: experiment
+        uses: ./
+        with:
+          config: examples/stencil/experiment.toml
+          allow-inconclusive: "true"
+          artifact-name: action-smoke-report
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: action-smoke-report
+          path: action-smoke-report
+      - name: Check report contents and action outputs
+        env:
+          STATUS: ${{ steps.experiment.outputs.status }}
+          EXIT_CODE: ${{ steps.experiment.outputs.exit-code }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          directory = Path("action-smoke-report")
+          assert sorted(path.name for path in directory.iterdir()) == ["report.json", "summary.md"]
+          report = json.loads((directory / "report.json").read_text())
+          assert report["comparison"]["status"] == "match"
+          assert report["status"] == os.environ["STATUS"]
+          assert {"passed": "0", "inconclusive": "2"}[report["status"]] == os.environ["EXIT_CODE"]
+          PY
+      - name: Preserve error outputs when preflight rejects the experiment
+        id: invalid
+        continue-on-error: true
+        uses: ./
+        with:
+          config: does-not-exist.toml
+          allow-inconclusive: "true"
+      - name: Assert that preflight errors still fail
+        env:
+          OUTCOME: ${{ steps.invalid.outcome }}
+          STATUS: ${{ steps.invalid.outputs.status }}
+          EXIT_CODE: ${{ steps.invalid.outputs.exit-code }}
+          RUN_DIRECTORY: ${{ steps.invalid.outputs.run-directory }}
+        run: |
+          test "$OUTCOME" = failure
+          test "$STATUS" = error
+          test "$EXIT_CODE" = 3
+          test -z "$RUN_DIRECTORY"

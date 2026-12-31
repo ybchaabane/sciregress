@@ -7,8 +7,11 @@ import json
 import signal
 import sys
 from importlib.metadata import version
+from importlib.resources import files
 
 from .experiment import run, validate_config
+from .history import collect_history, render_history
+from .html_report import render_html
 from .preflight import preflight_warnings
 from .reports import EXIT_CODES, read_report, render
 from .timing import minimum_gate_pairs
@@ -48,14 +51,26 @@ def main(argv: list[str] | None = None) -> int:
         "report", help="Read a previously saved experiment"
     )
     reporter.add_argument("run_dir")
-    reporter.add_argument(
+    report_format = reporter.add_mutually_exclusive_group()
+    report_format.add_argument(
         "--json", action="store_true", help="Print the versioned JSON report"
+    )
+    report_format.add_argument(
+        "--html", action="store_true", help="Print a self-contained HTML report"
     )
     reporter.add_argument(
         "--exit-code",
         action="store_true",
         help="Return the saved experiment's exit code",
     )
+    history = subcommands.add_parser("history", help="Summarize compatible saved runs")
+    history.add_argument("roots", nargs="+", metavar="DIRECTORY")
+    history.add_argument(
+        "--json", action="store_true", help="Print the versioned history index"
+    )
+    schemas = subcommands.add_parser("schema", help="Print a bundled JSON Schema")
+    schemas.add_argument("format", choices=("experiment", "report", "metrics"))
+    schemas.add_argument("--version", type=int, choices=(1,), default=1)
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
@@ -104,8 +119,27 @@ def main(argv: list[str] | None = None) -> int:
                         file=sys.stderr,
                     )
             return 0
+        if args.command == "history":
+            index = collect_history(args.roots)
+            print(
+                json.dumps(index, indent=2)
+                if args.json
+                else render_history(index).rstrip()
+            )
+            return 0
+        if args.command == "schema":
+            resource = files("sciregress").joinpath(
+                "schemas", f"{args.format}-v{args.version}.json"
+            )
+            print(resource.read_text(encoding="utf-8"), end="")
+            return 0
         report = read_report(args.run_dir)
-        print(json.dumps(report, indent=2) if args.json else render(report).rstrip())
+        if args.html:
+            print(render_html(report, args.run_dir), end="")
+        else:
+            print(
+                json.dumps(report, indent=2) if args.json else render(report).rstrip()
+            )
         return EXIT_CODES.get(report["status"], 3) if args.exit_code else 0
     except (OSError, ValueError, KeyboardInterrupt) as error:
         print(f"sciregress: {error or 'Interrupted.'}", file=sys.stderr)

@@ -15,3 +15,6 @@
   check, and configuration, CI, cluster, and troubleshooting guides.
 - Demonstrate OpenMP, compiler, and OpenCL backend comparisons and include
   a reproducible LAMMPS case study, visual report gallery, and methodology guide.
+- Render saved runs as offline HTML, record run provenance, and summarize
+  compatible local histories. Ship versioned data schemas and a reusable
+  GitHub Action.
