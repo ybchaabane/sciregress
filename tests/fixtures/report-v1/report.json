@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "status": "inconclusive",
+  "detail": "The paired timings did not resolve the performance budget.",
+  "timing_policy": {"pairs": 6, "warmup_pairs": 0, "slowdown_budget": 0.05},
+  "timing": {
+    "status": "inconclusive",
+    "median_ratio": 1.0,
+    "ratios": [1.0, 1.0, 1.0, 1.0, 1.0, 1.06],
+    "threshold": 1.05,
+    "above": 1,
+    "below": 5,
+    "on_boundary": 0,
+    "p_above": 0.984375,
+    "p_below": 0.109375
+  },
+  "attempts": [
+    {"phase": "timed", "pair": 1, "arm": "reference", "status": "ok"},
+    {"phase": "timed", "pair": 1, "arm": "candidate", "status": "ok"},
+    {"phase": "timed", "pair": 2, "arm": "reference", "status": "ok"},
+    {"phase": "timed", "pair": 2, "arm": "candidate", "status": "ok"},
+    {"phase": "timed", "pair": 3, "arm": "reference", "status": "ok"},
+    {"phase": "timed", "pair": 3, "arm": "candidate", "status": "ok"},
+    {"phase": "timed", "pair": 4, "arm": "reference", "status": "ok"},
+    {"phase": "timed", "pair": 4, "arm": "candidate", "status": "ok"},
+    {"phase": "timed", "pair": 5, "arm": "reference", "status": "ok"},
+    {"phase": "timed", "pair": 5, "arm": "candidate", "status": "ok"},
+    {"phase": "timed", "pair": 6, "arm": "reference", "status": "ok"},
+    {"phase": "timed", "pair": 6, "arm": "candidate", "status": "ok"}
+  ],
+  "comparison": {"mode": "none", "status": "skipped", "pairs": []}
+}
