@@ -2,7 +2,9 @@
 
 ![Four panels show passing diffusion, a stencil regression with matching outputs, a faster diffusion shortcut with mismatching outputs, and a timing-only inconclusive fixture. The text table below gives the same evidence.](figures/report-gallery.png)
 
-Each marker is one pair. Its horizontal position is the candidate/reference wall-time ratio divided by the configured budget boundary. The dashed line marks that boundary. Circles to the left support meeting the budget, and triangles to the right support a regression. The plot uses a logarithmic horizontal scale.
+The figure separates the run verdict from the timing and output evidence.
+Each bar shows the share of measured pairs below, at, and above that run's
+wall-time budget boundary. The counts give the sample size for each side.
 
 | Outcome | Evidence | Median wall-time ratio | Boundary | Below / at / above | Outputs | Exit |
 | --- | --- | ---: | ---: | ---: | --- | ---: |
