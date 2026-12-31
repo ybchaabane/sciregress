@@ -69,13 +69,18 @@ jobs:
           assert len(report["comparison"]["pairs"]) == 12
           PY
           if [[ "${{ matrix.python }}" == "3.12" ]]; then
-            python -m pip install mpich==5.0.2
-            sh examples/stencil/build-mpi.sh
+            sudo apt-get update
+            sudo apt-get install -y mpich libmpich-dev
+            ln -s "$(command -v mpiexec.mpich)" .venv/bin/mpiexec
+            MPICC=mpicc.mpich sh examples/stencil/build-mpi.sh
             for example in examples/stencil/experiment-mpi.toml examples/diffusion/experiment.toml; do
               sciregress validate --strict "$example"
               rc=0
               sciregress run --strict "$example" --output "$unpacked/working-runs" || rc=$?
-              test "$rc" -eq 0 || test "$rc" -eq 2
+              if [[ "$rc" != 0 && "$rc" != 2 ]]; then
+                find "$unpacked/working-runs" -name stderr.log -size +0c -print -exec cat {} \;
+                exit 1
+              fi
             done
 
             cp -R examples/diffusion "$unpacked/zero-pulse"
