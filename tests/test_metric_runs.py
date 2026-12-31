@@ -55,6 +55,9 @@ def test_run_uses_extracted_and_emitted_metrics_for_verdict(tmp_path):
 
     assert result.exit_code == 1
     assert len(result.report["attempts"]) == 14
+    assert result.report["timing_policy"]["slowdown_budget"] is None
+    assert result.report["timing"]["status"] == "informational"
+    assert "threshold" not in result.report["timing"]
     metrics = read_report(result.directory)["metrics"]
     assert metrics["gate_status"] == "regressed"
     assert len(metrics["pairs"]) == 6
@@ -146,3 +149,14 @@ def test_invalid_metric_config_launches_nothing(tmp_path, capsys, edit, message)
 
     assert message in capsys.readouterr().err
     assert not (tmp_path / "runs").exists()
+
+
+def test_report_records_explicit_wall_time_budget(tmp_path):
+    gate = '[[metrics.gate]]\nname = "wall_time"\ndirection = "lower"\nbudget = 0.50\n'
+    result = run(_config(tmp_path, extra_gates=gate))
+    report = read_report(result.directory)
+
+    assert report["timing_policy"]["slowdown_budget"] == 0.50
+    assert report["timing_policy"]["metric_gates"] == report["metrics"]["gates"]
+    assert report["timing"]["threshold"] == 1.50
+    assert report["timing"] == report["metrics"]["verdicts"]["wall_time"]["evidence"]

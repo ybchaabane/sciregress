@@ -3,6 +3,7 @@
 import math
 import os
 import socket
+import statistics
 import tempfile
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -286,6 +287,13 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
     directory = Path(tempfile.mkdtemp(prefix=f"{stamp}-", dir=root))
     commands = {"reference": config.reference, "candidate": config.candidate}
     planned = list(plan_pairs(config.timing))
+    timing_policy = asdict(config.timing)
+    if config.metric_gates:
+        timing_policy["metric_gates"] = [asdict(gate) for gate in config.metric_gates]
+        timing_policy["slowdown_budget"] = next(
+            (gate.budget for gate in config.metric_gates if gate.name == "wall_time"),
+            None,
+        )
     report = {
         "schema_version": VERSION,
         "status": "running",
@@ -302,7 +310,7 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
             }
             for name, command in commands.items()
         },
-        "timing_policy": asdict(config.timing),
+        "timing_policy": timing_policy,
         "plan": [asdict(pair) for pair in planned],
         "attempts": [],
         "timing": None,
@@ -392,11 +400,15 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
             _verdict(report)
             save(directory, report)
             return result
-        wall_budget = next(
-            (gate.budget for gate in config.metric_gates if gate.name == "wall_time"),
-            config.timing.slowdown_budget,
-        )
-        report["timing"] = asdict(judge(timed, wall_budget))
+        if config.metric_gates:
+            ratios = [candidate / reference for reference, candidate in timed]
+            report["timing"] = {
+                "status": "informational",
+                "ratios": ratios,
+                "median_ratio": statistics.median(ratios),
+            }
+        else:
+            report["timing"] = asdict(judge(timed, config.timing.slowdown_budget))
         if not compact and "metrics" in report:
             for index in range(1, len(timed) + 1):
                 _record_metrics(config, directory / "timed" / str(index), index, report)
@@ -404,6 +416,8 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
         if config.metric_gates:
             try:
                 _evaluate_metrics(config, timed, report["metrics"])
+                if wall := report["metrics"]["verdicts"].get("wall_time"):
+                    report["timing"] = wall["evidence"]
             except ValueError as error:
                 report["metrics"].update(gate_status="error", gate_error=str(error))
         if not compact:

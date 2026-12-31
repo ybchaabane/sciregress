@@ -178,7 +178,8 @@ def compare(
         ) as error:
             records = [{"status": "unreadable_output", "detail": str(error)}]
         details.extend({"path": path.as_posix(), **record} for record in records)
-    status = (
-        "match" if all(item["status"] == "match" for item in details) else "mismatch"
-    )
+    statuses = {item["status"] for item in details}
+    if "unreadable_output" in statuses:
+        return Check("error", details)
+    status = "match" if statuses == {"match"} else "mismatch"
     return Check(status, details)

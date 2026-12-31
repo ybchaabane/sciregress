@@ -91,3 +91,14 @@ def test_npz_compares_extreme_finite_values_without_overflow(compare_pair):
 
     assert run(Comparison("npz", paths, rtol=1.5)).status == "mismatch"
     assert run(Comparison("npz", paths, rtol=2.0)).status == "match"
+
+
+def test_missing_npz_artifact_is_an_operational_error(compare_pair):
+    np = pytest.importorskip("numpy")
+    reference, _, run = compare_pair
+    np.savez(reference / "result.npz", values=[1.0])
+
+    result = run(Comparison("npz", (Path("result.npz"),)))
+
+    assert result.status == "error"
+    assert result.details[0]["status"] == "unreadable_output"

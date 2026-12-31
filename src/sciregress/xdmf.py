@@ -86,8 +86,8 @@ def _tree(sidecar: Path, work: Path):
             visit(child, f"{location}/{child.tag}[{index}]")
 
     visit(root, "/Xdmf")
-    if not references:
-        raise ValueError(f"{sidecar}: expected at least one direct HDF DataItem")
+    if next(root.iter("DataItem"), None) is None:
+        raise ValueError(f"{sidecar}: expected at least one DataItem")
     return records, references
 
 
@@ -117,6 +117,8 @@ def compare_xdmf(
                 {"status": "metadata_mismatch", "dataset": present[0], "field": field}
             ]
 
+    if not left_refs:
+        return [{"status": "match", "dataset": "inline XML"}]
     details = []
     for (location, first), (_, second) in zip(left_refs, right_refs, strict=True):
         try:

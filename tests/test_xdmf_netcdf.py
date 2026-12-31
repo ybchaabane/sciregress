@@ -174,3 +174,23 @@ def test_netcdf_decodes_values_and_validates_masks(
         assert detail["missing"] == 1
     if change == "mask":
         assert detail["first_failing_slice"] == [[2, 4]]
+
+
+@pytest.mark.parametrize(
+    ("values", "status"), [("1\n 2", "match"), ("1 3", "mismatch")]
+)
+def test_xdmf_compares_inline_only_sidecars(tmp_path, values, status):
+    pytest.importorskip("h5py")
+    pytest.importorskip("defusedxml")
+    left, right = [tmp_path / name for name in ("left", "right")]
+    for directory, data in ((left, "1 2"), (right, values)):
+        directory.mkdir()
+        (directory / "mesh.xmf").write_text(
+            f'<Xdmf><Domain><DataItem Dimensions="2">{data}</DataItem></Domain></Xdmf>'
+        )
+
+    result = _check(
+        tmp_path, Comparison("xdmf", paths=(Path("mesh.xmf"),)), left, right
+    )
+
+    assert result.status == status
