@@ -9,6 +9,7 @@ from .adios_bp import compare_bp5
 from .config import Comparison, ConfigError
 from .execution import execute
 from .hdf5 import compare_hdf5
+from .matlab import compare_mat
 from .netcdf import compare_netcdf
 from .numeric import compare_array
 from .xdmf import compare_xdmf
@@ -27,6 +28,7 @@ def check_available(policy: Comparison) -> None:
         "adios2": ("adios2", ("adios2",)),
         "xdmf": ("xdmf", ("h5py", "defusedxml")),
         "netcdf": ("netcdf", ("netCDF4",)),
+        "mat": ("mat", ("scipy", "h5py")),
     }
     if policy.mode in dependencies:
         extra, modules = dependencies[policy.mode]
@@ -120,6 +122,7 @@ def compare(
         "hdf5": compare_hdf5,
         "adios2": compare_bp5,
         "netcdf": compare_netcdf,
+        "mat": compare_mat,
     }
     if policy.mode in native_readers or policy.mode == "xdmf":
         (path,) = policy.paths

@@ -214,6 +214,7 @@ def _comparison(value: object) -> Comparison:
         "adios2": {"path", "variables", "steps", "atol", "rtol", "allow_matching_nan"},
         "xdmf": {"path", "atol", "rtol", "allow_matching_nan"},
         "netcdf": {"path", "variables", "atol", "rtol", "allow_matching_nan"},
+        "mat": {"path", "variables", "atol", "rtol", "allow_matching_nan"},
     }
     if not isinstance(value, dict) or not isinstance(value.get("mode"), str):
         raise ConfigError("comparison.mode is required; use 'none' for timing only")
@@ -228,7 +229,7 @@ def _comparison(value: object) -> Comparison:
 
     raw_paths = (
         [table.get("path")]
-        if mode in {"hdf5", "adios2", "xdmf", "netcdf"}
+        if mode in {"hdf5", "adios2", "xdmf", "netcdf", "mat"}
         else table.get("paths")
     )
     paths = tuple(Path(item) for item in _strings(raw_paths, "comparison output paths"))
@@ -269,6 +270,14 @@ def _comparison(value: object) -> Comparison:
         ):
             raise ConfigError(
                 "comparison.variables must contain unique NetCDF variable paths"
+            )
+    elif mode == "mat":
+        variables = _strings(table.get("variables"), "comparison.variables")
+        if len(set(variables)) != len(variables) or any(
+            not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", name) for name in variables
+        ):
+            raise ConfigError(
+                "comparison.variables must contain unique MATLAB variable names"
             )
     elif mode == "adios2":
         variables = _strings(table.get("variables"), "comparison.variables")

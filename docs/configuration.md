@@ -188,6 +188,35 @@ variables agree. Include coordinate variables such as `/time` explicitly
 when their values should also be checked. Variable-length, compound,
 enum, string and empty variables are outside the native reader's scope.
 
+## MATLAB MAT files
+
+Install `sciregress[mat]` to compare selected top-level dense numeric or
+logical variables from MATLAB MAT files:
+
+```toml
+[[comparison.check]]
+name = "solver_output"
+mode = "mat"
+path = "results.mat"
+variables = ["field", "residual"]
+atol = 1e-10
+rtol = 1e-6
+```
+
+The reader supports v4, v6 through v7.2, and HDF5-backed v7.3. It checks
+MATLAB array shapes and numeric dtypes, preserves complex components,
+and applies the same reference-relative tolerance and NaN rules as NPZ.
+A legacy file and a v7.3 file can match when their selected variables
+decode identically. Legacy versions load one selected variable at a time
+per arm. The v7.3 reader compares bounded selections in MATLAB axis
+order. [SciPy MAT reader](https://docs.scipy.org/doc/scipy/reference/generated/scipy.io.matlab.loadmat.html)
+· [MathWorks MAT-file versions](https://www.mathworks.com/help/matlab/import_export/mat-file-versions.html)
+
+Missing variables and differences in shape, dtype or value are mismatches.
+Sparse arrays, structs, cells, character arrays, empty arrays and linked
+HDF5 data are outside the native reader's scope. Use a named external
+validator for those variables.
+
 ## Application metrics and explicit gates
 
 Each arm may set one metric source. The runner reads or extracts metrics
