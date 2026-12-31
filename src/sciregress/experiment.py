@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .compare import check_available, compare
-from .config import Command, Config, load_config
+from .config import Command, Comparison, Config, load_config
 from .execution import execute
 from .metrics import read_metrics
 from .reports import VERSION, save
@@ -166,8 +166,67 @@ def _evaluate_metrics(
 def validate_config(config_path: str | Path) -> Config:
     """Check configuration and comparison dependencies without running commands."""
     config = load_config(config_path)
-    check_available(config.comparison)
+    for _, policy in config.comparisons:
+        check_available(policy)
     return config
+
+
+def _comparison_policy(policy: Comparison) -> dict:
+    return {**asdict(policy), "paths": [path.as_posix() for path in policy.paths]}
+
+
+def _comparison_report(config: Config) -> dict:
+    report = {"status": "not_run", "pairs": []}
+    if config.comparison is not None:
+        policy = _comparison_policy(config.comparison)
+        report.update(mode=policy.pop("mode"), policy=policy)
+    else:
+        report.update(
+            mode="named",
+            checks={
+                name: _comparison_policy(policy) for name, policy in config.named_checks
+            },
+        )
+    return report
+
+
+def _check_status(records: list[dict]) -> str:
+    statuses = {record["status"] for record in records}
+    return next(
+        status
+        for status in ("error", "mismatch", "skipped", "match")
+        if status in statuses
+    )
+
+
+def _check_outputs(
+    config: Config, directory: Path, pair_count: int, report: dict
+) -> None:
+    checks = report["comparison"]
+    for index in range(1, pair_count + 1):
+        pair_dir = directory / "timed" / str(index)
+        validation = pair_dir / "validator"
+        results = {}
+        for name, policy in config.comparisons:
+            results[name] = asdict(
+                compare(
+                    policy,
+                    pair_dir / "reference" / "work",
+                    pair_dir / "candidate" / "work",
+                    validation=validation / name if name is not None else validation,
+                    config_dir=config.source.parent,
+                    timeout_seconds=config.timing.timeout_seconds,
+                )
+            )
+        if config.named_checks:
+            pair = {"status": _check_status(list(results.values())), "checks": results}
+        else:
+            pair = results[None]
+        checks["pairs"].append({"pair": index, **pair})
+        save(directory, report)
+        if pair["status"] == "error":
+            break
+    checks["status"] = _check_status(checks["pairs"])
 
 
 def run(config_path: str | Path, *, output_root: str | Path | None = None) -> RunResult:
@@ -204,18 +263,7 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
         "plan": [asdict(pair) for pair in planned],
         "attempts": [],
         "timing": None,
-        "comparison": {
-            "mode": config.comparison.mode,
-            "policy": {
-                "paths": [path.as_posix() for path in config.comparison.paths],
-                "argv": config.comparison.argv,
-                "atol": config.comparison.atol,
-                "rtol": config.comparison.rtol,
-                "allow_matching_nan": config.comparison.allow_matching_nan,
-            },
-            "status": "not_run",
-            "pairs": [],
-        },
+        "comparison": _comparison_report(config),
     }
     if config.metric_gates or any(
         command.metrics_path is not None or command.metrics_extractor
@@ -303,27 +351,7 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
                     _evaluate_metrics(config, timed, metrics)
                 except ValueError as error:
                     metrics.update(gate_status="error", gate_error=str(error))
-        checks = report["comparison"]
-        for pair_index in range(1, len(timed) + 1):
-            pair_dir = directory / "timed" / str(pair_index)
-            checked = compare(
-                config.comparison,
-                pair_dir / "reference" / "work",
-                pair_dir / "candidate" / "work",
-                validation=pair_dir / "validator",
-                config_dir=config_dir,
-                timeout_seconds=config.timing.timeout_seconds,
-            )
-            checks["pairs"].append({"pair": pair_index, **asdict(checked)})
-            save(directory, report)
-            if checked.status == "error":
-                break
-        statuses = {check["status"] for check in checks["pairs"]}
-        checks["status"] = next(
-            status
-            for status in ("error", "mismatch", "skipped", "match")
-            if status in statuses
-        )
+        _check_outputs(config, directory, len(timed), report)
         _verdict(report)
     except (OSError, KeyboardInterrupt) as error:
         report.update(status="error", detail=str(error) or "Interrupted.")

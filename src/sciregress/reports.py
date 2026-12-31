@@ -90,24 +90,44 @@ def render(report: dict) -> str:
         if metrics["pairs"][pair - 1][arm].get("extractor"):
             lines.append(f"Extractor logs — timed/{pair}/{arm}/metrics-extractor/")
     comparison = report["comparison"]
+    if comparison["mode"] == "named":
+        lines += ["", "Required output checks: " + ", ".join(comparison["checks"])]
     failed_checks = [
         pair for pair in comparison["pairs"] if pair["status"] in {"mismatch", "error"}
     ]
     if failed_checks:
-        pair = failed_checks[0]
-        details = next(
-            (item for item in pair["details"] if item["status"] != "match"), {}
+        pair = next(
+            (item for item in failed_checks if item["status"] == "error"),
+            failed_checks[0],
         )
-        location = details.get("path", comparison["mode"])
+        check = pair
+        mode = comparison["mode"]
+        name = None
+        if mode == "named":
+            name, check = next(
+                (name, check)
+                for name, check in pair["checks"].items()
+                if check["status"] == pair["status"]
+            )
+            mode = comparison["checks"][name]["mode"]
+        details = next(
+            (item for item in check["details"] if item["status"] != "match"), {}
+        )
+        location = details.get("path", mode)
+        if name is not None:
+            location = f"{name} ({location})"
         if "array" in details:
             location += f" ({details['array']})"
         lines += [
-            f"First failing output check — timed pair {pair['pair']}, "
-            f"{location}: {details.get('status', pair['status'])}",
+            f"{'Output check error' if pair['status'] == 'error' else 'First failing output check'} "
+            f"— timed pair {pair['pair']}, {location}: {details.get('status', pair['status'])}",
             f"Run artifacts — timed/{pair['pair']}/",
         ]
-        if comparison["mode"] == "external":
-            lines.append(f"Validator logs — timed/{pair['pair']}/validator/")
+        if mode == "external":
+            subdirectory = f"{name}/" if name is not None else ""
+            lines.append(
+                f"Validator logs — timed/{pair['pair']}/validator/{subdirectory}"
+            )
         if detail := details.get("detail"):
             lines.append(detail)
     if attempts and attempts[-1]["status"] != "ok":

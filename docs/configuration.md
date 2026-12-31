@@ -44,6 +44,37 @@ Select one `[comparison]` mode:
   other exit or execution failure means validator error.
 - `none` explicitly requests timing only.
 
+## Named correctness checks
+
+Use a list of named checks to combine comparison modes in one experiment.
+Each check runs against the same reference and candidate work directories
+for every measured pair. For example, compare an exact binary output and
+call a separate validator for a physical invariant:
+
+```toml
+[[comparison.check]]
+name = "field"
+mode = "exact"
+paths = ["field.bin"]
+
+[[comparison.check]]
+name = "physical_invariant"
+mode = "external"
+argv = ["python3", "{config_dir}/check_physics.py"]
+```
+
+Names are unique and start with a letter or digit. Later characters can
+also include underscores and hyphens. Use named checks or the single
+`[comparison]` syntax. Timing-only mode is available through
+`[comparison] mode = "none"`.
+
+A measured pair matches when all checks match. A mismatch fails the
+experiment, while an operational error yields exit 3 and stops comparison
+after the current pair. External validator logs are saved under
+`timed/PAIR/validator/NAME/`. In saved reports, `comparison.mode` is
+`named`, `comparison.checks` maps names to policies, and each
+`comparison.pairs` entry contains a `checks` map of individual outcomes.
+
 ## Application metrics and explicit gates
 
 Each arm may set one metric source. The runner reads or extracts metrics

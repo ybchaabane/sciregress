@@ -1,6 +1,7 @@
 """Load and validate a versioned regression experiment."""
 
 import math
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,8 +53,15 @@ class Config:
     reference: Command
     candidate: Command
     timing: Timing
-    comparison: Comparison
+    comparison: Comparison | None
     metric_gates: tuple[MetricGate, ...] = ()
+    named_checks: tuple[tuple[str, Comparison], ...] = ()
+
+    @property
+    def comparisons(self) -> tuple[tuple[str | None, Comparison], ...]:
+        if self.comparison is not None:
+            return ((None, self.comparison),)
+        return self.named_checks
 
 
 def _table(value: object, where: str, allowed: set[str]) -> dict:
@@ -237,6 +245,40 @@ def _comparison(value: object) -> Comparison:
     )
 
 
+def _named_checks(value: object) -> tuple[tuple[str, Comparison], ...]:
+    table = _table(value, "comparison", {"check"})
+    declarations = table.get("check")
+    if not isinstance(declarations, list) or not declarations:
+        raise ConfigError("comparison.check must contain at least one check")
+
+    checks = {}
+    for index, declaration in enumerate(declarations, 1):
+        where = f"comparison.check[{index}]"
+        if not isinstance(declaration, dict):
+            raise ConfigError(f"{where} must be a table")
+        name = declaration.get("name")
+        if not isinstance(name, str) or not re.fullmatch(
+            r"[a-zA-Z0-9][a-zA-Z0-9_-]*", name
+        ):
+            raise ConfigError(
+                f"{where}.name must use letters, digits, underscores or hyphens"
+            )
+        if name in checks:
+            raise ConfigError(f"{where}.name duplicates check {name!r}")
+        try:
+            policy = _comparison(
+                {key: item for key, item in declaration.items() if key != "name"}
+            )
+        except ConfigError as error:
+            raise ConfigError(f"{where} ({name}): {error}") from error
+        if policy.mode == "none":
+            raise ConfigError(
+                f"{where}: none is only supported as a standalone comparison mode"
+            )
+        checks[name] = policy
+    return tuple(checks.items())
+
+
 def load_config(path: str | Path) -> Config:
     """Load an experiment and reject unsupported fields before it can execute."""
     source = Path(path).expanduser().resolve()
@@ -268,11 +310,14 @@ def load_config(path: str | Path) -> Config:
                 raise ConfigError(
                     f"{name} requires a metric source for application gates"
                 )
+    comparison = document.get("comparison")
+    named = isinstance(comparison, dict) and "check" in comparison
     return Config(
         source,
         reference,
         candidate,
         timing,
-        _comparison(document.get("comparison")),
+        None if named else _comparison(comparison),
         gates,
+        _named_checks(comparison) if named else (),
     )

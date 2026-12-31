@@ -54,7 +54,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "validate":
             config = validate_config(args.config)
             print(f"Valid configuration: {config.source}")
-            print(f"Comparison mode: {config.comparison.mode}")
+            if config.comparison is not None:
+                print(f"Comparison mode: {config.comparison.mode}")
+            else:
+                checks = ", ".join(
+                    f"{name} ({policy.mode})" for name, policy in config.named_checks
+                )
+                print(f"Comparison checks: {checks}")
             print(
                 f"Pairs: {config.timing.pairs} measured, "
                 f"{config.timing.warmup_pairs} warm-up"

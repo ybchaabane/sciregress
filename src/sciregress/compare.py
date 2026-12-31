@@ -137,7 +137,7 @@ def compare(
     if policy.mode == "none":
         return Check("skipped")
     if policy.mode == "external":
-        validation.mkdir()
+        validation.mkdir(parents=True)
         argv = tuple(
             part.replace("{config_dir}", str(config_dir)) for part in policy.argv
         )
