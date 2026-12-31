@@ -1,5 +1,7 @@
 # Sciregress
 
+[![CI status](https://github.com/ybchaabane/sciregress/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ybchaabane/sciregress/actions/workflows/ci.yml)
+
 **Check that a scientific code change stays within its performance budget and
 preserves the outputs you care about.**
 
@@ -32,15 +34,16 @@ python3.12 -m venv .venv
 . .venv/bin/activate
 ```
 
-Install Sciregress from PyPI:
+From a checkout or unpacked source archive:
 
 ```sh
-python -m pip install sciregress
-python -m pip install 'sciregress[hdf5]'
+python -m pip install .
+python -m pip install '.[hdf5]'
 ```
 
-The base package has no runtime dependencies. From a checkout or unpacked
-source archive, use `python -m pip install .` or `python -m pip install '.[hdf5]'`.
+The base package has no runtime dependencies. For a version available on
+PyPI, use `python -m pip install sciregress` or the extra-specific commands
+below.
 
 | Extra | Format | Install from PyPI |
 | --- | --- | --- |
@@ -82,7 +85,9 @@ Slowdown boundary (candidate/reference) — 1.0500
 Pairs below / at / above boundary — 12 / 0 / 0
 ```
 
-See [mismatch, inconclusive, and error examples](docs/report-examples.md).
+![Four reports. A faster correct diffusion implementation passes, a slower stencil with matching output regresses, a faster shortcut fails numerical checks, and a timing fixture is inconclusive.](docs/figures/report-gallery.png)
+
+See the [report gallery and reproduction commands](docs/report-examples.md).
 The CLI prints progress to stderr and the final Markdown summary to stdout.
 
 Each command reads stdin from `/dev/null` and sees EOF. Use a wrapper to
@@ -163,11 +168,16 @@ Use `sciregress report RUN_DIR --exit-code` to reuse a saved verdict from the CL
 The same guides are included under `docs/` in the source distribution.
 
 - [Worked diffusion example with wall time, compute time, and mass conservation](examples/diffusion/README.md)
+- [LAMMPS case study: faster neighbor search, same dynamics](examples/lammps/README.md)
+- [MPI, OpenMP, GPU, compiler, and serial templates](docs/templates.md)
+- [Statistical methodology and sample-size guidance](docs/statistics.md)
+- [Choosing a tool for scientific benchmarking](docs/tool-selection.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Configuration and report reference](docs/configuration.md)
 - [CI integration and artifact upload](docs/ci.md)
 - [Running inside a Slurm allocation](docs/cluster.md)
 - [Serial and MPI stencil example](examples/stencil/README.md)
+- [Versions, release files, and checksums](docs/releases.md)
 
 ## Development
 

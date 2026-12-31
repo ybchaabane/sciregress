@@ -47,7 +47,7 @@ jobs:
       - run: uv run --no-sync pytest
       - run: uv build --no-sources
       - run: uv run --isolated --no-project --with "$(find dist -name '*.whl' -print -quit)" sciregress --version
-      - name: Run the README stencil from the source distribution
+      - name: Check packaged guides and run scientific examples
         shell: bash
         run: |
           set -euo pipefail
@@ -57,7 +57,10 @@ jobs:
           cd "$unpacked"/sciregress-*/
           test -f docs/configuration.md
           test -f docs/ci.md
+          test -f docs/ci/github-actions.yml
           test -f docs/cluster.md
+          test -f docs/figures/report-gallery.png
+          test -f examples/lammps/evidence.json
           test -f CHANGELOG.md
           test -f CONTRIBUTING.md
           test -f tests/fixtures/report-v1/report.json
@@ -109,6 +112,21 @@ jobs:
               fi
             done
 
+            gcc -std=c11 -O3 -ffp-contract=off -fopenmp examples/stencil/stencil.c -o examples/stencil/build/stencil-openmp
+            gcc -std=c11 -O3 -ffp-contract=off examples/stencil/stencil.c -o examples/stencil/build/stencil-compiler-a
+            clang -std=c11 -O3 -ffp-contract=off examples/stencil/stencil.c -o examples/stencil/build/stencil-compiler-b
+            for template in experiment-openmp experiment-compilers; do
+              config="examples/stencil/$template.toml"
+              sciregress validate --strict "$config"
+              rc=0
+              sciregress run --strict "$config" --output "$unpacked/template-runs" || rc=$?
+              test "$rc" -le 2
+            done
+
+            rc=0
+            sciregress run --strict examples/diffusion/experiment-shortcut.toml --output "$unpacked/shortcut-runs" || rc=$?
+            test "$rc" -eq 1
+
             cp -R examples/diffusion "$unpacked/zero-pulse"
             sed -i 's/field\[len(field) \/\/ 2\] = 1\.0/field[len(field) \/\/ 2] = 0.0/' "$unpacked/zero-pulse/solve.py"
             rc=0
@@ -127,6 +145,20 @@ jobs:
               comparison = json.loads(path.read_text())["comparison"]
               assert comparison["status"] == "match", comparison
               assert len(comparison["pairs"]) == 12
+
+          template_reports = list((root / "template-runs").glob("*/report.json"))
+          assert len(template_reports) == 2
+          for path in template_reports:
+              comparison = json.loads(path.read_text())["comparison"]
+              assert comparison["status"] == "match", comparison
+              assert len(comparison["pairs"]) == 12
+
+          shortcut, = (root / "shortcut-runs").glob("*/report.json")
+          comparison = json.loads(shortcut.read_text())["comparison"]
+          assert len(comparison["pairs"]) == 12
+          for pair in comparison["pairs"]:
+              assert pair["checks"]["field"]["status"] == "mismatch", pair
+              assert pair["checks"]["mass"]["status"] == "mismatch", pair
 
           failed, = (root / "failing-runs").glob("*/report.json")
           comparison = json.loads(failed.read_text())["comparison"]

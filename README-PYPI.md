@@ -79,7 +79,7 @@ Slowdown boundary (candidate/reference) — 1.0500
 Pairs below / at / above boundary — 12 / 0 / 0
 ```
 
-See [mismatch, inconclusive, and error examples](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/report-examples.md).
+See the [report gallery and reproduction commands](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/report-examples.md).
 The CLI prints progress to stderr and the final Markdown summary to stdout.
 
 Each command reads stdin from `/dev/null` and sees EOF. Use a wrapper to
@@ -160,11 +160,16 @@ Use `sciregress report RUN_DIR --exit-code` to reuse a saved verdict from the CL
 The same guides are included under `docs/` in the source distribution.
 
 - [Worked diffusion example with wall time, compute time, and mass conservation](https://github.com/ybchaabane/sciregress/blob/v0.1.0/examples/diffusion/README.md)
+- [LAMMPS case study: faster neighbor search, same dynamics](https://github.com/ybchaabane/sciregress/blob/v0.1.0/examples/lammps/README.md)
+- [MPI, OpenMP, GPU, compiler, and serial templates](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/templates.md)
+- [Statistical methodology and sample-size guidance](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/statistics.md)
+- [Choosing a tool for scientific benchmarking](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/tool-selection.md)
 - [Troubleshooting](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/troubleshooting.md)
 - [Configuration and report reference](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/configuration.md)
 - [CI integration and artifact upload](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/ci.md)
 - [Running inside a Slurm allocation](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/cluster.md)
 - [Serial and MPI stencil example](https://github.com/ybchaabane/sciregress/blob/v0.1.0/examples/stencil/README.md)
+- [Versions, release files, and checksums](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/releases.md)
 
 ## Development
 

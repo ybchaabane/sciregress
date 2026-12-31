@@ -13,3 +13,5 @@
   compact retention for successful work.
 - Include serial and MPI stencil examples, a diffusion case with a mass
   check, and configuration, CI, cluster, and troubleshooting guides.
+- Demonstrate OpenMP, compiler, and OpenCL backend comparisons and include
+  a reproducible LAMMPS case study, visual report gallery, and methodology guide.
