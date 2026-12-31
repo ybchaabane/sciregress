@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Compare selected dense numeric and logical variables in MATLAB MAT files."""
 
 from collections.abc import Callable

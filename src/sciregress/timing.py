@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Plan paired runs and evaluate their runtime against a practical threshold."""
 
 import math

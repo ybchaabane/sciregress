@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Discard completed command work trees while retaining report evidence."""
 
 import os

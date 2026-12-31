@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Performance and numerical regression checks for scientific executables."""
 
 from .experiment import RunResult, run

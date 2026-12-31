@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Compare artifacts from one reference and candidate pair."""
 
 from dataclasses import dataclass, field

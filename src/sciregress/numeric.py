@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Shared elementwise numeric comparison and bounded selections."""
 
 from .config import Comparison

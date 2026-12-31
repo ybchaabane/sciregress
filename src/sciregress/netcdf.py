@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Compare selected decoded numeric variables in local NetCDF files."""
 
 from pathlib import Path

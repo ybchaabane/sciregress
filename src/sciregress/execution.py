@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Run a command in its own Linux process group with file-backed logs."""
 
 import os

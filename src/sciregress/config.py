@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Load and validate a versioned regression experiment."""
 
 import math

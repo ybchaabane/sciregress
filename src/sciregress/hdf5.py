@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Compare selected logical datasets in completed HDF5 output files."""
 
 from pathlib import Path

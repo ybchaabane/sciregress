@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Compare XDMF metadata and direct HDF5 DataItems inside each arm's output."""
 
 from dataclasses import dataclass

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Read the application metrics emitted by a completed command."""
 
 import json

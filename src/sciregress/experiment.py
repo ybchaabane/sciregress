@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Orchestrate a pairwise regression experiment and preserve its artifacts."""
 
 import math

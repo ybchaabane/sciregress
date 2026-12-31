@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Compare selected variables across steps in completed local BP5 archives."""
 
 from contextlib import contextmanager
