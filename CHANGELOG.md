@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.1.0rc1
+## 0.1.0rc2 (2026-12-31)
+
+- Ship the docs, examples, tests, and contributor guide in the source distribution. CI runs the stencil from those packaged files.
+- Report missing or unreadable exact and NPZ outputs as operational errors.
+- Accept XDMF sidecars with inline-only DataItems.
+- Record applied wall-time and application metric budgets in JSON reports.
+- Support `python -m sciregress` and report missing commands as CLI usage errors.
+- Restrict package installation to Python 3.11–3.14 and clarify installation, stdin, warm-up, and artifact behavior.
+
+## 0.1.0rc1 (2026-12-31)
 
 - Compare a reference and candidate using randomized measured pairs, warm-ups,
   and explicit performance budgets.

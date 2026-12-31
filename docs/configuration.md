@@ -18,7 +18,9 @@ Each command table takes:
 
 Each execution starts in a fresh work directory. Use `{config_dir}` in
 launcher, command or external validator arguments to refer to files beside
-the TOML. Argument arrays are passed directly to the process.
+the TOML. Argument arrays are passed directly to the process. Commands,
+metric extractors and external validators get `/dev/null` as stdin. Wrap
+commands that need stdin to open the input file explicitly.
 
 | Optional `[timing]` key | Default | Meaning |
 | --- | ---: | --- |
@@ -26,9 +28,10 @@ the TOML. Argument arrays are passed directly to the process.
 | `warmup_pairs` | 1 | Pairs excluded from timing and correctness checks |
 | `seed` | 0 | Nonnegative integer seed for the run order |
 | `slowdown_budget` | 0.05 | Nonnegative relative slowdown allowed |
-| `timeout_seconds` | 600 | Positive timeout for each command or external validator |
+| `timeout_seconds` | 600 | Positive timeout for each command, metric extractor, or external validator |
 
-Select one `[comparison]` mode:
+For a single `[comparison]`, choose any of the modes below. The scientific
+readers have separate configuration examples on this page:
 
 - `exact` requires `paths`, a list of relative files in both work directories.
   Files are compared byte for byte.
@@ -43,6 +46,12 @@ Select one `[comparison]` mode:
   appended, reference first. Exit 0 means match, 1 means mismatch, and any
   other exit or execution failure means validator error.
 - `none` explicitly requests timing only.
+- [HDF5](#hdf5-datasets), [ADIOS2 BP5](#adios2-bp5-variables),
+  [XDMF](#xdmf-sidecars), [NetCDF](#netcdf-variables), and
+  [MATLAB MAT](#matlab-mat-files) compare selected scientific outputs.
+
+A missing or unreadable expected output file is an operational error (exit 3).
+Differences in readable outputs are mismatches (exit 1).
 
 ## Named correctness checks
 
@@ -157,7 +166,8 @@ locations, so the two arms can use different HDF5 filenames or dataset
 paths. Declared dimensions, when present, are checked against the data.
 Referenced arrays use the HDF5 numeric comparison policy.
 
-This mode covers direct local HDF links and inline XML data. XInclude,
+This mode covers direct local HDF links and inline XML data, including
+sidecars whose DataItems are all inline. XInclude,
 XPath references, HyperSlab and function DataItems, and raw binary data
 require an external validator. XML formatting whitespace and HDF
 reference strings are normalized independently of their contents.
@@ -287,10 +297,14 @@ resolve the gates even with unanimous evidence. Four required gates need
 at least seven pairs at the default 5% significance threshold. Noisy
 workloads can need more pairs.
 
-In reports with explicit gates the top-level `timing` field still describes
-wall time. Use `metrics.gate_status` for the combined performance outcome
-and `metrics.verdicts` for the adjusted evidence per metric. The
-`metrics.pairs` array records the application values and extractor outcomes.
+In reports with explicit gates, `timing_policy.metric_gates` lists the applied
+metrics and budgets. `timing_policy.slowdown_budget` is the applied wall-time
+budget, or null when wall time is informational. The top-level `timing`
+describes wall time. Without a wall-time gate, it contains the observed
+ratios and median with `status: "informational"`. With an evaluated wall gate
+it contains that gate's evidence. Use `metrics.gate_status` for the combined
+performance outcome, `metrics.verdicts` for per-metric evidence, and
+`metrics.pairs` for the recorded values and extractor outcomes.
 
 ## Reading timing evidence
 

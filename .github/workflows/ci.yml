@@ -28,6 +28,35 @@ jobs:
       - run: uv run --no-sync pytest
       - run: uv build --no-sources
       - run: uv run --isolated --no-project --with "$(find dist -name '*.whl' -print -quit)" sciregress --version
-      - run: uv run --isolated --no-project --with "$(find dist -name '*.tar.gz' -print -quit)" sciregress validate examples/stencil/experiment.toml
+      - name: Run the README stencil from the source distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdist="$(realpath "$(find dist -name '*.tar.gz' -print -quit)")"
+          unpacked="$(mktemp -d "$RUNNER_TEMP/sciregress-sdist.XXXXXXXX")"
+          tar -xzf "$sdist" -C "$unpacked"
+          cd "$unpacked"/sciregress-*/
+          test -f docs/configuration.md
+          test -f docs/ci.md
+          test -f docs/cluster.md
+          test -f CHANGELOG.md
+          test -f CONTRIBUTING.md
+          test -f tests/fixtures/report-v1/report.json
+          uv venv --seed --python "${{ matrix.python }}" .venv
+          source .venv/bin/activate
+          python -m pip install "$sdist"
+          sh examples/stencil/build.sh
+          sciregress validate examples/stencil/experiment.toml
+          rc=0
+          sciregress run examples/stencil/experiment.toml || rc=$?
+          test "$rc" -eq 0 || test "$rc" -eq 2
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          saved, = Path("examples/stencil/runs").glob("*/report.json")
+          report = json.loads(saved.read_text())
+          assert report["comparison"]["status"] == "match", report["comparison"]
+          assert len(report["comparison"]["pairs"]) == 12
+          PY
       - if: matrix.python == '3.12'
         run: uvx --from twine==7.0.0 twine check --strict dist/*

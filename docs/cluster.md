@@ -6,6 +6,8 @@ both arms' launcher explicitly if they use different executables, modules, or
 rank counts. This single-node example uses a two-rank Open MPI allocation.
 
 ```toml
+version = 1
+
 [reference]
 argv = ["{config_dir}/bin/reference", "{config_dir}/case.json"]
 launcher = ["mpirun", "--bind-to", "core"]
@@ -15,6 +17,10 @@ env = { OMP_NUM_THREADS = "1" }
 argv = ["{config_dir}/bin/candidate", "{config_dir}/case.json"]
 launcher = ["mpirun", "--bind-to", "core"]
 env = { OMP_NUM_THREADS = "1" }
+
+[comparison]
+mode = "exact"
+paths = ["result.bin"]
 
 [artifacts]
 retention = "failures"

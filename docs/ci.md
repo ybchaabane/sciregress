@@ -6,11 +6,27 @@ smoke-test the workflow and check outputs. For a performance gate that blocks
 merges, pick an allocation with predictable CPU placement and load, and
 measure a workload long enough to show the change you care about.
 
-The following job steps assume the runner already has Sciregress installed
-and the experiment points at the two built commands. Replace
-`benchmarks/experiment.toml` with the config for your case.
+Start with a supported Python interpreter (3.11–3.14) and a config that
+points at the two built commands. Replace `benchmarks/experiment.toml` with
+your config. For an index release, the example installs Sciregress from PyPI.
+Set `SCIREGRESS_WHEEL` to the absolute path of a staged candidate wheel when
+testing a locally built wheel. For a scientific comparison, add the corresponding
+extra to the install requirement.
+
+```mermaid
+flowchart LR
+    A["Reference and candidate commands"] --> B["Run both in randomized pairs"]
+    B --> C["Measure wall time and collect application metrics"]
+    B --> D["Compare outputs and check scientific invariants"]
+    C --> E["CI verdict, report and logs"]
+    D --> E
+```
 
 ```yaml
+- name: Install Sciregress
+  shell: bash
+  run: python -m pip install "${SCIREGRESS_WHEEL:-sciregress}"
+
 - name: Compare reference and candidate
   shell: bash
   run: |

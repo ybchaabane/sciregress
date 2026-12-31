@@ -9,9 +9,7 @@ From the repository root on Linux:
 
 ```sh
 uv sync --locked
-mkdir -p examples/stencil/build
-cc -std=c11 -O0 -ffp-contract=off examples/stencil/stencil.c -o examples/stencil/build/reference
-cc -std=c11 -O3 -ffp-contract=off examples/stencil/stencil.c -o examples/stencil/build/candidate
+sh examples/stencil/build.sh
 uv run --no-sync sciregress run examples/stencil/experiment.toml
 ```
 
@@ -23,8 +21,9 @@ equal. The timing verdict depends on the host and its load.
 
 ## MPI
 
-With MPI installed, compile both programs as above using `mpicc -DUSE_MPI` in
-place of `cc`. Add `launcher = ["mpiexec", "-n", "2"]` to both command
+With MPI installed, set `CC` to a compiler wrapper that invokes
+`mpicc -DUSE_MPI`, or compile the two variants manually using
+`mpicc -DUSE_MPI` in place of `cc`. Add `launcher = ["mpiexec", "-n", "2"]` to both command
 tables. Run the comparison inside an existing allocation. The example exchanges
 one halo value with each periodic neighbor and writes rank-ordered output from
 rank zero, so the two builds can be checked byte for byte.
