@@ -28,3 +28,6 @@ jobs:
       - run: uv run --no-sync pytest
       - run: uv build --no-sources
       - run: uv run --isolated --no-project --with "$(find dist -name '*.whl' -print -quit)" sciregress --version
+      - run: uv run --isolated --no-project --with "$(find dist -name '*.tar.gz' -print -quit)" sciregress validate examples/stencil/experiment.toml
+      - if: matrix.python == '3.12'
+        run: uvx --from twine==7.0.0 twine check --strict dist/*
