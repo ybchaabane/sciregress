@@ -1,5 +1,6 @@
 """Orchestrate a pairwise regression experiment and preserve its artifacts."""
 
+import math
 import os
 import socket
 import tempfile
@@ -7,6 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .artifacts import discard_pair_work
 from .compare import check_available, compare
 from .config import Command, Comparison, Config, load_config
 from .execution import execute
@@ -48,7 +50,7 @@ def _verdict(report: dict) -> None:
     checks = report["comparison"]
     correctness = checks["status"]
     metrics = report.get("metrics", {})
-    timing = metrics.get("gate_status") or report["timing"]["status"]
+    timing = metrics.get("gate_status") or (report["timing"] or {}).get("status")
     if timing == "error":
         report.update(status="error", detail=metrics["gate_error"])
     elif correctness == "error":
@@ -116,39 +118,50 @@ def _arm_metrics(
     return record
 
 
+def _pair_metric_values(config: Config, pair: dict, units: dict) -> dict:
+    samples = {}
+    pair_units = units.copy()
+    for gate in config.metric_gates:
+        if gate.name == "wall_time":
+            continue
+        values = []
+        for arm in ("reference", "candidate"):
+            record = pair[arm]
+            metric = record["values"].get(gate.name)
+            location = f"timed pair {pair['pair']}, {arm}, metric {gate.name!r}"
+            if metric is None:
+                reason = record.get("error", "required value is missing")
+                raise ValueError(f"{location}: {reason}")
+            expected = pair_units.setdefault(gate.name, metric["unit"])
+            if metric["unit"] != expected:
+                raise ValueError(
+                    f"{location}: unit {metric['unit']!r} differs from {expected!r}"
+                )
+            if metric["value"] <= 0:
+                raise ValueError(f"{location}: gate values must be positive")
+            values.append(metric["value"])
+        reference, candidate = values
+        ratio = candidate / reference
+        if not (ratio > 0 and math.isfinite(ratio)):
+            raise ValueError(
+                f"timed pair {pair['pair']}, metric {gate.name!r}: candidate/reference ratio is out of range"
+            )
+        samples[gate.name] = (reference, candidate)
+    units.update(pair_units)
+    return samples
+
+
 def _evaluate_metrics(
     config: Config, timed: list[tuple[int, int]], metrics: dict
 ) -> None:
-    samples = {}
+    samples = {gate.name: [] for gate in config.metric_gates}
     units = {}
-    for gate in config.metric_gates:
-        if gate.name == "wall_time":
-            samples[gate.name] = timed
-            units[gate.name] = "ns"
-            continue
-        pairs = []
-        unit = None
-        for pair in metrics["pairs"]:
-            values = []
-            for arm in ("reference", "candidate"):
-                record = pair[arm]
-                metric = record["values"].get(gate.name)
-                location = f"timed pair {pair['pair']}, {arm}, metric {gate.name!r}"
-                if metric is None:
-                    reason = record.get("error", "required value is missing")
-                    raise ValueError(f"{location}: {reason}")
-                if unit is None:
-                    unit = metric["unit"]
-                if metric["unit"] != unit:
-                    raise ValueError(
-                        f"{location}: unit {metric['unit']!r} differs from {unit!r}"
-                    )
-                if metric["value"] <= 0:
-                    raise ValueError(f"{location}: gate values must be positive")
-                values.append(metric["value"])
-            pairs.append(tuple(values))
-        samples[gate.name] = pairs
-        units[gate.name] = unit
+    if "wall_time" in samples:
+        samples["wall_time"] = timed
+        units["wall_time"] = "ns"
+    for pair in metrics["pairs"]:
+        for name, values in _pair_metric_values(config, pair, units).items():
+            samples[name].append(values)
 
     verdicts = judge_gates(config.metric_gates, samples)
     metrics["verdicts"] = {
@@ -203,34 +216,60 @@ def _check_status(records: list[dict]) -> str:
     )
 
 
-def _check_outputs(
-    config: Config, directory: Path, pair_count: int, report: dict
-) -> None:
-    checks = report["comparison"]
-    for index in range(1, pair_count + 1):
-        pair_dir = directory / "timed" / str(index)
-        validation = pair_dir / "validator"
-        results = {}
-        for name, policy in config.comparisons:
-            results[name] = asdict(
-                compare(
-                    policy,
-                    pair_dir / "reference" / "work",
-                    pair_dir / "candidate" / "work",
-                    validation=validation / name if name is not None else validation,
-                    config_dir=config.source.parent,
-                    timeout_seconds=config.timing.timeout_seconds,
-                )
+def _check_output_pair(config: Config, pair_dir: Path, index: int, report: dict) -> str:
+    validation = pair_dir / "validator"
+    results = {}
+    for name, policy in config.comparisons:
+        results[name] = asdict(
+            compare(
+                policy,
+                pair_dir / "reference" / "work",
+                pair_dir / "candidate" / "work",
+                validation=validation / name if name is not None else validation,
+                config_dir=config.source.parent,
+                timeout_seconds=config.timing.timeout_seconds,
             )
-        if config.named_checks:
-            pair = {"status": _check_status(list(results.values())), "checks": results}
-        else:
-            pair = results[None]
-        checks["pairs"].append({"pair": index, **pair})
-        save(directory, report)
-        if pair["status"] == "error":
-            break
-    checks["status"] = _check_status(checks["pairs"])
+        )
+    if config.named_checks:
+        pair = {"status": _check_status(list(results.values())), "checks": results}
+    else:
+        pair = results[None]
+    report["comparison"]["pairs"].append({"pair": index, **pair})
+    return pair["status"]
+
+
+def _record_metrics(
+    config: Config, pair_dir: Path, index: int, report: dict
+) -> dict | None:
+    if metrics := report.get("metrics"):
+        pair = {
+            "pair": index,
+            **{
+                name: _arm_metrics(
+                    command,
+                    pair_dir / name,
+                    config.source.parent,
+                    config.timing.timeout_seconds,
+                )
+                for name, command in (
+                    ("reference", config.reference),
+                    ("candidate", config.candidate),
+                )
+            },
+        }
+        metrics["pairs"].append(pair)
+        return pair
+    return None
+
+
+def _metrics_safe_to_discard(config: Config, pair: dict | None, units: dict) -> bool:
+    if pair is None:
+        return True
+    try:
+        _pair_metric_values(config, pair, units)
+    except ValueError:
+        return False
+    return not any("error" in pair[arm] for arm in ("reference", "candidate"))
 
 
 def run(config_path: str | Path, *, output_root: str | Path | None = None) -> RunResult:
@@ -288,6 +327,10 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
             "pairs": [],
             "verdicts": {},
         }
+    compact = config.retention == "failures"
+    if compact:
+        report["artifacts"] = {"retention": config.retention, "cleanup": []}
+    retention_units = {}
     result = RunResult(directory, report)
     save(directory, report)
     timed = []
@@ -324,38 +367,55 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
                     return result
                 attempts[arm] = execution.elapsed_ns
                 save(directory, report)
-            if pair.phase == "timed":
-                timed.append((attempts["reference"], attempts["candidate"]))
+            if pair.phase == "warmup":
+                if compact:
+                    discard_pair_work(directory, pair_dir, report)
+                continue
+            timed.append((attempts["reference"], attempts["candidate"]))
+            if compact:
+                metric_pair = _record_metrics(config, pair_dir, pair.index, report)
+                checked = _check_output_pair(config, pair_dir, pair.index, report)
+                report["comparison"]["status"] = _check_status(
+                    report["comparison"]["pairs"]
+                )
+                valid_metrics = _metrics_safe_to_discard(
+                    config, metric_pair, retention_units
+                )
+                if checked in {"match", "skipped"} and valid_metrics:
+                    discard_pair_work(directory, pair_dir, report)
+                else:
+                    save(directory, report)
+                if checked == "error":
+                    break
 
+        if len(timed) != config.timing.pairs:
+            _verdict(report)
+            save(directory, report)
+            return result
         wall_budget = next(
             (gate.budget for gate in config.metric_gates if gate.name == "wall_time"),
             config.timing.slowdown_budget,
         )
         report["timing"] = asdict(judge(timed, wall_budget))
-        if metrics := report.get("metrics"):
-            for pair_index in range(1, len(timed) + 1):
-                pair_dir = directory / "timed" / str(pair_index)
-                metrics["pairs"].append(
-                    {
-                        "pair": pair_index,
-                        **{
-                            name: _arm_metrics(
-                                command,
-                                pair_dir / name,
-                                config_dir,
-                                config.timing.timeout_seconds,
-                            )
-                            for name, command in commands.items()
-                        },
-                    }
+        if not compact and "metrics" in report:
+            for index in range(1, len(timed) + 1):
+                _record_metrics(config, directory / "timed" / str(index), index, report)
+                save(directory, report)
+        if config.metric_gates:
+            try:
+                _evaluate_metrics(config, timed, report["metrics"])
+            except ValueError as error:
+                report["metrics"].update(gate_status="error", gate_error=str(error))
+        if not compact:
+            for index in range(1, len(timed) + 1):
+                checked = _check_output_pair(
+                    config, directory / "timed" / str(index), index, report
                 )
                 save(directory, report)
-            if config.metric_gates:
-                try:
-                    _evaluate_metrics(config, timed, metrics)
-                except ValueError as error:
-                    metrics.update(gate_status="error", gate_error=str(error))
-        _check_outputs(config, directory, len(timed), report)
+                if checked == "error":
+                    break
+            checks = report["comparison"]
+            checks["status"] = _check_status(checks["pairs"])
         _verdict(report)
     except (OSError, KeyboardInterrupt) as error:
         report.update(status="error", detail=str(error) or "Interrupted.")

@@ -138,6 +138,20 @@ def render(report: dict) -> str:
         failed = attempts[-1]
         lines.append(f"Command status — {failed['status']}")
         lines.append(f"Command logs — {failed['directory']}/")
+    if artifacts := report.get("artifacts"):
+        cleanup = artifacts["cleanup"]
+        removed = sum(item["status"] == "removed" for item in cleanup)
+        lines += [
+            "",
+            f"Artifact retention — {artifacts['retention']}. Work directories removed: {removed}.",
+        ]
+        for item in cleanup:
+            if item["status"] == "error":
+                lines.append(
+                    f"Artifact cleanup warning — {item['path']}: {item['detail']}"
+                )
+            elif item["status"] == "pending":
+                lines.append(f"Artifact cleanup interrupted — check {item['path']}")
     lines += ["", f"Commands recorded — {len(attempts)}", ""]
     return "\n".join(lines)
 

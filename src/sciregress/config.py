@@ -59,6 +59,7 @@ class Config:
     comparison: Comparison | None
     metric_gates: tuple[MetricGate, ...] = ()
     named_checks: tuple[tuple[str, Comparison], ...] = ()
+    retention: str = "all"
 
     @property
     def comparisons(self) -> tuple[tuple[str | None, Comparison], ...]:
@@ -350,7 +351,15 @@ def load_config(path: str | Path) -> Config:
     document = _table(
         document,
         "experiment",
-        {"version", "reference", "candidate", "timing", "comparison", "metrics"},
+        {
+            "version",
+            "reference",
+            "candidate",
+            "timing",
+            "comparison",
+            "metrics",
+            "artifacts",
+        },
     )
     if type(document.get("version")) is not int or document["version"] != 1:
         raise ConfigError("experiment.version must be 1")
@@ -371,6 +380,10 @@ def load_config(path: str | Path) -> Config:
                 )
     comparison = document.get("comparison")
     named = isinstance(comparison, dict) and "check" in comparison
+    artifacts = _table(document.get("artifacts", {}), "artifacts", {"retention"})
+    retention = artifacts.get("retention", "all")
+    if retention not in ("all", "failures"):
+        raise ConfigError("artifacts.retention must be 'all' or 'failures'")
     return Config(
         source,
         reference,
@@ -379,4 +392,5 @@ def load_config(path: str | Path) -> Config:
         None if named else _comparison(comparison),
         gates,
         _named_checks(comparison) if named else (),
+        retention,
     )

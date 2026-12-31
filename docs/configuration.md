@@ -340,3 +340,28 @@ are stored as integer nanoseconds. Ratios and p-values are unitless.
 A partial report can have null timing and record only the attempts completed
 or stopped so far. The report's `status` covers the whole experiment.
 Reopening a saved report does not recompute the verdict or run any commands.
+
+## Artifact retention
+
+The default `[artifacts] retention = "all"` keeps every work directory.
+For large outputs, select compact retention:
+
+```toml
+[artifacts]
+retention = "failures"
+```
+
+Sciregress compares each measured pair after both commands have exited,
+records its metrics and check outcomes, and then removes that pair's two
+work directories when checks and metric collection succeeded. Completed
+warm-ups are eligible for removal. Timing-only pairs are eligible after
+both measurements have been saved. Reports, command and validator logs,
+extractor logs and outputs from failed or incomplete pairs stay available.
+
+The JSON records each attempted removal under `artifacts.cleanup`. A
+`pending` entry means the cleanup had started and the work path should be
+checked. A cleanup error is shown as a warning without changing the
+experiment's scientific verdict. Earlier successful outputs can already
+be gone when a later pair fails or when the final timing verdict is a
+regression. Compact retention still needs space for a complete pair.
+Use `all` for workloads sensitive to validation I/O between timed pairs.
