@@ -38,6 +38,7 @@ paths = ["result.bin"]
 
 ```sh
 uv sync --locked
+uv run --no-sync sciregress validate experiment.toml
 uv run --no-sync sciregress run experiment.toml
 uv run --no-sync sciregress report RUN_DIR --json
 ```
@@ -47,6 +48,9 @@ experiment. Use `run --output DIRECTORY` to choose another root. The directory
 holds a versioned JSON report, a Markdown summary, and per-execution work
 directories and logs. The Python API is `sciregress.run(config_path)` and
 `sciregress.read_report(run_dir)`.
+
+See the [configuration and report reference](docs/configuration.md) for all
+supported fields and a worked example of an inconclusive result.
 
 ## Output policies
 
