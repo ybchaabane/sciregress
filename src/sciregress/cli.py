@@ -9,6 +9,7 @@ import sys
 from importlib.metadata import version
 
 from .experiment import run, validate_config
+from .html_report import render_html
 from .preflight import preflight_warnings
 from .reports import EXIT_CODES, read_report, render
 from .timing import minimum_gate_pairs
@@ -48,8 +49,12 @@ def main(argv: list[str] | None = None) -> int:
         "report", help="Read a previously saved experiment"
     )
     reporter.add_argument("run_dir")
-    reporter.add_argument(
+    report_format = reporter.add_mutually_exclusive_group()
+    report_format.add_argument(
         "--json", action="store_true", help="Print the versioned JSON report"
+    )
+    report_format.add_argument(
+        "--html", action="store_true", help="Print a self-contained HTML report"
     )
     reporter.add_argument(
         "--exit-code",
@@ -105,7 +110,12 @@ def main(argv: list[str] | None = None) -> int:
                     )
             return 0
         report = read_report(args.run_dir)
-        print(json.dumps(report, indent=2) if args.json else render(report).rstrip())
+        if args.html:
+            print(render_html(report, args.run_dir), end="")
+        else:
+            print(
+                json.dumps(report, indent=2) if args.json else render(report).rstrip()
+            )
         return EXIT_CODES.get(report["status"], 3) if args.exit_code else 0
     except (OSError, ValueError, KeyboardInterrupt) as error:
         print(f"sciregress: {error or 'Interrupted.'}", file=sys.stderr)

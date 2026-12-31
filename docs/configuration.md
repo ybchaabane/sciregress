@@ -351,6 +351,13 @@ returns the report, directory and exit code through its result object, and
 `sciregress.read_report(run_dir)`, which returns a decoded report. Report v1
 may gain optional fields. Consumers should permit unknown keys.
 
+Generate a standalone web page from a saved report with
+`sciregress report RUN_DIR --html > report.html`. The page works offline
+and shows timing distributions, budgets, comparison and validator outcomes,
+and bounded previews of available logs. It can render older v1 reports
+without the original configuration or executable. Use `--exit-code` to
+return the saved verdict. Review previews before sharing the HTML.
+
 The following excerpt shows the significant result fields. The complete JSON
 also includes the experiment plan, commands and policy. Attempt durations
 are stored as integer nanoseconds. Ratios and p-values are unitless.
