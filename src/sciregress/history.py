@@ -40,6 +40,8 @@ def _compatibility(report):
     detected = provenance["detected"]
     if not all(declared.get(key) for key in ("experiment", "workload", "hardware")):
         raise ValueError("declare experiment, workload, and hardware identifiers")
+    if not declared.get("reference_revision"):
+        raise ValueError("declare the reference revision for longitudinal ratios")
     hardware = detected["hardware"]
     if not all(
         hardware.get(key)
@@ -128,6 +130,7 @@ def _compatibility(report):
         "experiment": declared["experiment"],
         "workload": declared["workload"],
         "hardware_label": declared["hardware"],
+        "reference_revision": declared["reference_revision"],
         "hardware": hardware,
         "software": detected["software"],
         "scheduler": detected["scheduler"],
@@ -200,7 +203,16 @@ def collect_history(roots):
         entries.sort(
             key=lambda item: (datetime.fromisoformat(item["started_at"]), item["path"])
         )
-        groups.append({"id": label, "compatibility": group, "runs": entries})
+        summary = {
+            metric: {
+                "first_median_ratio": entries[0]["median_ratios"][metric],
+                "latest_median_ratio": entries[-1]["median_ratios"][metric],
+            }
+            for metric in group["metrics"]
+        }
+        groups.append(
+            {"id": label, "compatibility": group, "runs": entries, "summary": summary}
+        )
     return {"version": 1, "series": groups, "excluded": excluded}
 
 
@@ -223,7 +235,7 @@ def render_history(history):
         ]
         lines += [
             f"## {key['experiment']} · {group['id']}",
-            f"Workload {key['workload']} · hardware {key['hardware_label']} · {len(group['runs'])} run(s)",
+            f"Workload {key['workload']} · hardware {key['hardware_label']} · reference {key['reference_revision']} · {len(group['runs'])} run(s)",
         ]
         if changes:
             lines.append(
@@ -232,6 +244,12 @@ def render_history(history):
                 + "."
             )
         lines.append("")
+        if len(group["runs"]) > 1:
+            for metric, sample in group["summary"].items():
+                lines.append(
+                    f"{metric} first / latest median ratio — {sample['first_median_ratio']:.4g} / {sample['latest_median_ratio']:.4g}"
+                )
+            lines.append("")
         for entry in group["runs"]:
             revision = (
                 entry["candidate_revision"]

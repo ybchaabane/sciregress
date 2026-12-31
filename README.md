@@ -178,6 +178,9 @@ The same guides are included under `docs/` in the source distribution.
 - [Running inside a Slurm allocation](docs/cluster.md)
 - [Serial and MPI stencil example](examples/stencil/README.md)
 - [Versions, release files, and checksums](docs/releases.md)
+- [Experiment provenance](docs/provenance.md)
+- [Machine-readable configuration, report, and metric schemas](docs/schemas.md)
+- [Compatible local history across candidate revisions](docs/history.md)
 
 ## Development
 

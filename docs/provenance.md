@@ -43,6 +43,10 @@ programs identify the interpreter through this mechanism. Use the revision
 labels to identify the application script or a remote executable.
 Unavailable observations are empty or null.
 
+The report also fingerprints configured argument lists without duplicating
+their raw values and fingerprints stable, small staged inputs. The local
+history command uses these to distinguish changes in the run setup.
+
 Only allowlisted placement and scheduler variables with recognized
 values are copied. The existing report still includes command arguments
 and environment override names. Keep credentials out of arguments and

@@ -170,6 +170,9 @@ The same guides are included under `docs/` in the source distribution.
 - [Running inside a Slurm allocation](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/cluster.md)
 - [Serial and MPI stencil example](https://github.com/ybchaabane/sciregress/blob/v0.1.0/examples/stencil/README.md)
 - [Versions, release files, and checksums](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/releases.md)
+- [Experiment provenance](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/provenance.md)
+- [Machine-readable configuration, report, and metric schemas](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/schemas.md)
+- [Compatible local history across candidate revisions](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/history.md)
 
 ## Development
 

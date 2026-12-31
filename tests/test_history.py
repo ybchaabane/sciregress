@@ -32,6 +32,7 @@ slowdown_budget = 10
 experiment = "case"
 workload = "fixed-v1"
 hardware = "local-v1"
+reference_revision = "baseline"
 candidate_revision = "first"
 """
     )
@@ -68,6 +69,12 @@ candidate_revision = "first"
         "other-budget",
         lambda report: report["timing_policy"].update(slowdown_budget=0.1),
     )
+    store(
+        "other-baseline",
+        lambda report: report["provenance"]["declared"].update(
+            reference_revision="next-baseline"
+        ),
+    )
     store("incomplete", lambda report: report["provenance"]["declared"].pop("workload"))
     store("running", lambda report: report.update(status="running"))
     legacy = runs / "legacy"
@@ -76,7 +83,7 @@ candidate_revision = "first"
     (legacy / "report.json").write_bytes(fixture.read_bytes())
 
     index = collect_history([runs, first.directory])
-    assert sorted(len(series["runs"]) for series in index["series"]) == [1, 1, 1, 2]
+    assert sorted(len(series["runs"]) for series in index["series"]) == [1, 1, 1, 1, 2]
     assert {Path(item["path"]).name for item in index["excluded"]} == {
         "legacy",
         "incomplete",
@@ -117,6 +124,7 @@ def test_history_separates_definitions_of_required_application_metric(tmp_path):
                 "experiment": "case",
                 "workload": "v1",
                 "hardware": "local",
+                "reference_revision": "baseline",
                 "metrics": {"compute": definition} if definition else {},
             },
             "detected": {
