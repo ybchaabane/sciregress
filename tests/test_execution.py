@@ -94,3 +94,18 @@ def test_successful_timing_does_not_poll_wait(tmp_path, monkeypatch):
 
     assert result.status == "ok"
     assert waits == [None]
+
+
+def test_nonpositive_command_duration_is_an_error(tmp_path, monkeypatch):
+    monkeypatch.setattr("sciregress.execution.time.monotonic_ns", lambda: 10)
+
+    result = execute(
+        (sys.executable, "-c", "pass"),
+        cwd=tmp_path,
+        logs=tmp_path,
+        env={},
+        timeout_seconds=5,
+    )
+
+    assert result.status == "invalid_duration"
+    assert result.elapsed_ns == 0

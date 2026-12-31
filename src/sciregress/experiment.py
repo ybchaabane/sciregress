@@ -7,19 +7,20 @@ import os
 import socket
 import statistics
 import tempfile
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from .artifacts import discard_pair_work
 from .compare import check_available, compare
-from .config import Command, Comparison, Config, load_config
+from .config import Command, Comparison, Config, ConfigError, load_config
 from .execution import execute
 from .metrics import read_metrics
-from .reports import VERSION, save
+from .preflight import input_source, preflight_warnings, stage_inputs
+from .reports import EXIT_CODES, VERSION, save
 from .timing import judge, judge_gates, plan_pairs
 
-EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 2, "error": 3}
 PLACEMENT_VARIABLES = (
     "SLURM_JOB_ID",
     "SLURM_STEP_ID",
@@ -179,11 +180,16 @@ def _evaluate_metrics(
     )
 
 
-def validate_config(config_path: str | Path) -> Config:
+def validate_config(config_path: str | Path, *, strict: bool = False) -> Config:
     """Check configuration and comparison dependencies without running commands."""
     config = load_config(config_path)
     for _, policy in config.comparisons:
         check_available(policy)
+    for command in (config.reference, config.candidate):
+        for path in command.inputs:
+            input_source(config.source.parent, path)
+    if strict and (warnings := preflight_warnings(config)):
+        raise ConfigError("\n".join(warnings))
     return config
 
 
@@ -197,6 +203,8 @@ def _comparison_policy(policy: Comparison) -> dict:
 
 def _comparison_report(config: Config) -> dict:
     report = {"status": "not_run", "pairs": []}
+    if config.timing.compare_warmups:
+        report["warmup_pairs"] = []
     if config.comparison is not None:
         policy = _comparison_policy(config.comparison)
         report.update(mode=policy.pop("mode"), policy=policy)
@@ -237,8 +245,15 @@ def _check_output_pair(config: Config, pair_dir: Path, index: int, report: dict)
         pair = {"status": _check_status(list(results.values())), "checks": results}
     else:
         pair = results[None]
-    report["comparison"]["pairs"].append({"pair": index, **pair})
+    key = "warmup_pairs" if pair_dir.parent.name == "warmup" else "pairs"
+    checks = report["comparison"]
+    checks[key].append({"pair": index, **pair})
     return pair["status"]
+
+
+def _update_check_status(report: dict) -> None:
+    checks = report["comparison"]
+    checks["status"] = _check_status(checks.get("warmup_pairs", []) + checks["pairs"])
 
 
 def _record_metrics(
@@ -275,7 +290,12 @@ def _metrics_safe_to_discard(config: Config, pair: dict | None, units: dict) -> 
     return not any("error" in pair[arm] for arm in ("reference", "candidate"))
 
 
-def run(config_path: str | Path, *, output_root: str | Path | None = None) -> RunResult:
+def run(
+    config_path: str | Path,
+    *,
+    output_root: str | Path | None = None,
+    progress: Callable[[str], None] | None = None,
+) -> RunResult:
     """Execute an experiment and return its saved report and CI exit code."""
     config = validate_config(config_path)
     config_dir = config.source.parent
@@ -307,6 +327,11 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
         "commands": {
             name: {
                 "argv": command.resolve(config_dir),
+                **(
+                    {"inputs": [str(path) for path in command.inputs]}
+                    if command.inputs
+                    else {}
+                ),
                 "environment_override_names": sorted(command.env),
                 "placement_environment": _placement({**os.environ, **command.env}),
             }
@@ -343,6 +368,10 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
     retention_units = {}
     result = RunResult(directory, report)
     save(directory, report)
+    if progress:
+        progress(
+            f"Running {config.timing.warmup_pairs} warm-up and {config.timing.pairs} measured pairs. Artifacts: {directory}"
+        )
     timed = []
     try:
         for pair in planned:
@@ -353,6 +382,7 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
                 logs = pair_dir / arm
                 work = logs / "work"
                 work.mkdir(parents=True)
+                stage_inputs(command.inputs, config_dir, work)
                 execution = execute(
                     command.resolve(config_dir),
                     cwd=work,
@@ -374,29 +404,47 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
                         detail=f"{pair.phase} pair {pair.index}, {arm}: {execution.detail}",
                     )
                     save(directory, report)
+                    if progress:
+                        progress(report["detail"])
                     return result
                 attempts[arm] = execution.elapsed_ns
                 save(directory, report)
+            checked = "skipped" if pair.phase == "warmup" else "pending"
             if pair.phase == "warmup":
-                if compact:
-                    discard_pair_work(directory, pair_dir, report)
-                continue
-            timed.append((attempts["reference"], attempts["candidate"]))
-            if compact:
-                metric_pair = _record_metrics(config, pair_dir, pair.index, report)
-                checked = _check_output_pair(config, pair_dir, pair.index, report)
-                report["comparison"]["status"] = _check_status(
-                    report["comparison"]["pairs"]
-                )
-                valid_metrics = _metrics_safe_to_discard(
-                    config, metric_pair, retention_units
-                )
-                if checked in {"match", "skipped"} and valid_metrics:
-                    discard_pair_work(directory, pair_dir, report)
-                else:
+                if config.timing.compare_warmups:
+                    checked = _check_output_pair(config, pair_dir, pair.index, report)
+                    _update_check_status(report)
                     save(directory, report)
-                if checked == "error":
-                    break
+                if compact and checked in {"match", "skipped"}:
+                    discard_pair_work(directory, pair_dir, report)
+            else:
+                timed.append((attempts["reference"], attempts["candidate"]))
+                if compact:
+                    metric_pair = _record_metrics(config, pair_dir, pair.index, report)
+                    checked = _check_output_pair(config, pair_dir, pair.index, report)
+                    _update_check_status(report)
+                    valid_metrics = _metrics_safe_to_discard(
+                        config, metric_pair, retention_units
+                    )
+                    if checked in {"match", "skipped"} and valid_metrics:
+                        discard_pair_work(directory, pair_dir, report)
+                    else:
+                        save(directory, report)
+            if progress:
+                total = (
+                    config.timing.warmup_pairs
+                    if pair.phase == "warmup"
+                    else config.timing.pairs
+                )
+                label = "Warm-up" if pair.phase == "warmup" else "Measured"
+                elapsed = ", ".join(
+                    f"{arm} {attempts[arm] / 1e9:.6g}s" for arm in pair.order
+                )
+                progress(
+                    f"{label} pair {pair.index}/{total}: {elapsed}. Comparison: {checked}."
+                )
+            if checked == "error":
+                break
 
         if len(timed) != config.timing.pairs:
             _verdict(report)
@@ -428,12 +476,15 @@ def run(config_path: str | Path, *, output_root: str | Path | None = None) -> Ru
                     config, directory / "timed" / str(index), index, report
                 )
                 save(directory, report)
+                if progress:
+                    progress(
+                        f"Measured pair {index}/{len(timed)}: comparison {checked}."
+                    )
                 if checked == "error":
                     break
-            checks = report["comparison"]
-            checks["status"] = _check_status(checks["pairs"])
+            _update_check_status(report)
         _verdict(report)
-    except (OSError, KeyboardInterrupt) as error:
+    except (ConfigError, OSError, KeyboardInterrupt) as error:
         report.update(status="error", detail=str(error) or "Interrupted.")
     save(directory, report)
     return result

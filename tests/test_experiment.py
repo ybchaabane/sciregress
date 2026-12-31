@@ -143,3 +143,92 @@ def test_module_cli_requires_a_subcommand_and_documents_output_default():
     assert missing.returncode == 2
     assert "required: command" in missing.stderr
     assert "<config_dir>/runs" in help_result.stdout
+
+
+def test_progress_is_separate_from_summary(tmp_path, capsys):
+    config = _config(
+        tmp_path, "from pathlib import Path; Path('result').write_text('reference')"
+    )
+    assert main(["run", str(config)]) == 0
+    captured = capsys.readouterr()
+    assert "Measured pair 1/5:" in captured.err
+    assert "reference " in captured.err and "candidate " in captured.err
+    assert "Comparison: pending" in captured.err
+    assert "Measured pair 1/5: comparison match." in captured.err
+    assert captured.out.startswith("# Sciregress")
+
+
+def test_validate_warns_about_missing_launchers_and_paths(tmp_path, capsys):
+    config = _config(tmp_path, "pass")
+    text = config.read_text().replace(
+        "[candidate]\n", '[candidate]\nlauncher = ["{config_dir}/missing-mpi"]\n'
+    )
+    text = text.replace('"-c", "pass"]', '"-c", "pass", "{config_dir}/missing-input"]')
+    config.write_text(text)
+
+    assert main(["validate", str(config)]) == 0
+    warnings = capsys.readouterr().err
+    assert "candidate launcher" in warnings and "missing-mpi" in warnings
+    assert "missing-input" in warnings
+    assert main(["validate", str(config), "--strict"]) == 3
+    assert not (tmp_path / "runs").exists()
+
+
+def test_stages_independent_input_copies(tmp_path):
+    source = tmp_path / "mesh" / "input.txt"
+    source.parent.mkdir()
+    source.write_text("reference")
+    config = _config(
+        tmp_path,
+        "from pathlib import Path; p=Path('mesh/input.txt'); p.rename('result')",
+    )
+    config.write_text(
+        config.read_text().replace(
+            "[candidate]\n", '[candidate]\ninputs = ["mesh/input.txt"]\n'
+        )
+    )
+
+    result = run(config)
+
+    assert result.exit_code == 0
+    assert result.report["commands"]["candidate"]["inputs"] == ["mesh/input.txt"]
+    assert source.read_text() == "reference"
+
+
+def test_rejects_missing_staged_input_before_run(tmp_path, capsys):
+    config = _config(tmp_path, "pass")
+    config.write_text(
+        config.read_text().replace(
+            "[candidate]\n", '[candidate]\ninputs = ["missing.txt"]\n'
+        )
+    )
+
+    assert main(["run", str(config)]) == 3
+    assert "input missing.txt" in capsys.readouterr().err
+    assert not (tmp_path / "runs").exists()
+
+
+@pytest.mark.parametrize("compare_warmups", [False, True])
+def test_warmup_mismatch_is_opt_in(tmp_path, compare_warmups):
+    config = _config(
+        tmp_path,
+        "from pathlib import Path; Path('result').write_text("
+        "'wrong' if 'warmup' in Path.cwd().parts else 'reference')",
+    )
+    text = config.read_text().replace(
+        "[timing]\n", f"[timing]\ncompare_warmups = {str(compare_warmups).lower()}\n"
+    )
+    config.write_text(text + '\n[artifacts]\nretention = "failures"\n')
+
+    result = run(config)
+
+    assert result.exit_code == int(compare_warmups)
+    report = read_report(result.directory)
+    assert len(report["timing"]["ratios"]) == 5
+    assert len(report["comparison"]["pairs"]) == 5
+    if compare_warmups:
+        assert report["comparison"]["warmup_pairs"][0]["status"] == "mismatch"
+        assert "warmup pair 1" in (result.directory / "summary.md").read_text()
+    assert (
+        result.directory / "warmup/1/candidate/work/result"
+    ).exists() == compare_warmups

@@ -9,7 +9,8 @@ import sys
 from importlib.metadata import version
 
 from .experiment import run, validate_config
-from .reports import read_report, render
+from .preflight import preflight_warnings
+from .reports import EXIT_CODES, read_report, render
 from .timing import minimum_gate_pairs
 
 
@@ -37,6 +38,11 @@ def main(argv: list[str] | None = None) -> int:
         "validate", help="Check an experiment configuration without running commands"
     )
     validator.add_argument("config")
+    validator.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat local executable and path warnings as errors",
+    )
     reporter = subcommands.add_parser(
         "report", help="Read a previously saved experiment"
     )
@@ -44,19 +50,33 @@ def main(argv: list[str] | None = None) -> int:
     reporter.add_argument(
         "--json", action="store_true", help="Print the versioned JSON report"
     )
+    reporter.add_argument(
+        "--exit-code",
+        action="store_true",
+        help="Return the saved experiment's exit code",
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
             previous = signal.signal(signal.SIGTERM, _interrupt)
             try:
-                result = run(args.config, output_root=args.output)
+                result = run(
+                    args.config,
+                    output_root=args.output,
+                    progress=lambda message: print(
+                        message, file=sys.stderr, flush=True
+                    ),
+                )
             finally:
                 signal.signal(signal.SIGTERM, previous)
             print(render(result.report), end="")
             print(f"Artifacts: {result.directory}")
             return result.exit_code
         if args.command == "validate":
-            config = validate_config(args.config)
+            config = validate_config(args.config, strict=args.strict)
+            if not args.strict:
+                for warning in preflight_warnings(config):
+                    print(f"warning: {warning}", file=sys.stderr)
             print(f"Valid configuration: {config.source}")
             if config.comparison is not None:
                 print(f"Comparison mode: {config.comparison.mode}")
@@ -84,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         report = read_report(args.run_dir)
         print(json.dumps(report, indent=2) if args.json else render(report).rstrip())
-        return 0
+        return EXIT_CODES.get(report["status"], 3) if args.exit_code else 0
     except (OSError, ValueError, KeyboardInterrupt) as error:
         print(f"sciregress: {error or 'Interrupted.'}", file=sys.stderr)
         return 3

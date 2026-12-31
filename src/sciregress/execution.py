@@ -131,4 +131,11 @@ def execute(
                 returncode,
                 f"Command exited with status {returncode}",
             )
+        if elapsed <= 0:
+            return Execution(
+                "invalid_duration",
+                elapsed,
+                returncode,
+                "Command duration was non-positive",
+            )
         return Execution("ok", elapsed, returncode)

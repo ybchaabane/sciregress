@@ -22,6 +22,7 @@ class Command:
     env: dict[str, str] = field(repr=False)
     metrics_path: Path | None = None
     metrics_extractor: tuple[str, ...] = ()
+    inputs: tuple[Path, ...] = ()
 
     def resolve(self, config_dir: Path) -> tuple[str, ...]:
         return tuple(
@@ -37,6 +38,7 @@ class Timing:
     seed: int = 0
     slowdown_budget: float = 0.05
     timeout_seconds: float = 600.0
+    compare_warmups: bool = False
 
 
 @dataclass(frozen=True)
@@ -98,7 +100,9 @@ def _argv(value: object, where: str, *, required: bool = True) -> tuple[str, ...
 
 def _command(value: object, where: str) -> Command:
     table = _table(
-        value, where, {"argv", "launcher", "env", "metrics_path", "metrics_extractor"}
+        value,
+        where,
+        {"argv", "launcher", "env", "metrics_path", "metrics_extractor", "inputs"},
     )
     variables = table.get("env", {})
     if not isinstance(variables, dict) or any(
@@ -124,6 +128,16 @@ def _command(value: object, where: str) -> Command:
             raise ConfigError(
                 f"{where}.metrics_path must name a file inside the work directory"
             )
+    inputs = tuple(
+        Path(name)
+        for name in _strings(table.get("inputs", []), f"{where}.inputs", required=False)
+    )
+    if len(set(inputs)) != len(inputs) or any(
+        path == Path(".") or path.is_absolute() or ".." in path.parts for path in inputs
+    ):
+        raise ConfigError(
+            f"{where}.inputs must contain unique files relative to the config directory"
+        )
     return Command(
         _argv(table.get("argv"), f"{where}.argv"),
         _argv(table.get("launcher", []), f"{where}.launcher", required=False),
@@ -132,6 +146,7 @@ def _command(value: object, where: str) -> Command:
         _argv(table["metrics_extractor"], f"{where}.metrics_extractor")
         if "metrics_extractor" in table
         else (),
+        inputs,
     )
 
 
@@ -157,9 +172,19 @@ def _timing(value: object) -> Timing:
     table = _table(
         value,
         "timing",
-        {"pairs", "warmup_pairs", "seed", "slowdown_budget", "timeout_seconds"},
+        {
+            "pairs",
+            "warmup_pairs",
+            "seed",
+            "slowdown_budget",
+            "timeout_seconds",
+            "compare_warmups",
+        },
     )
     defaults = Timing()
+    compare_warmups = table.get("compare_warmups", False)
+    if type(compare_warmups) is not bool:
+        raise ConfigError("timing.compare_warmups must be a boolean")
     return Timing(
         pairs=_integer(table.get("pairs", defaults.pairs), "timing.pairs", 5),
         warmup_pairs=_integer(
@@ -175,6 +200,7 @@ def _timing(value: object) -> Timing:
             "timing.timeout_seconds",
             positive=True,
         ),
+        compare_warmups=compare_warmups,
     )
 
 
