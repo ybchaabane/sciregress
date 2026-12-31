@@ -13,7 +13,7 @@ Copy the [complete workflow](ci/github-actions.yml) to
 in a Sciregress checkout, so its defaults install Sciregress from the local
 source tree. Ubuntu provides the C compiler used by the build step.
 
-For your own application, change these settings:
+Adapt these settings for your application.
 
 | Setting | What to use |
 | --- | --- |
@@ -35,8 +35,8 @@ command arguments. [GitHub Actions workflow artifacts](https://docs.github.com/e
 
 ## Replay a saved verdict
 
-After downloading and unpacking `sciregress-evidence`, run this from the
-unpacked artifact directory with Sciregress installed:
+With Sciregress installed, run the following loop from the unpacked
+`sciregress-evidence` directory.
 
 ```sh
 for report in */report.json; do

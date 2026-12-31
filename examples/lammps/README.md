@@ -12,7 +12,8 @@ answers. [LAMMPS neighbor algorithms](https://docs.lammps.org/neighbor.html)
 
 Use an existing LAMMPS installation with `lmp` on your `PATH`, or reproduce
 the software used below with the Linux x86-64 wheels in a disposable
-Python 3.12 environment. From a Sciregress checkout or unpacked source archive:
+Python 3.12 environment. Run the following from a Sciregress checkout or
+unpacked source archive.
 
 ```sh
 python3.12 -m venv .venv-lammps

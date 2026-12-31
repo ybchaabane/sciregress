@@ -67,14 +67,14 @@ complete successfully. Only measured pairs contribute to the timing and
 correctness verdicts. The median wall-time ratio shows the size of the
 difference, and the paired measurements determine whether it is conclusive.
 
-A passing `summary.md` includes the numerical and performance verdicts:
+A passing stencil `summary.md` includes the numerical and performance verdicts.
 
 ```text
 Verdict — passed
 Numerical comparison — match
 Measured pairs completed — 12/12
 Performance — within_budget
-Median candidate/reference ratio — 0.1460
+Median candidate/reference ratio — 0.1474
 Slowdown boundary (candidate/reference) — 1.0500
 Pairs below / at / above boundary — 12 / 0 / 0
 ```
@@ -160,7 +160,7 @@ Use `sciregress report RUN_DIR --exit-code` to reuse a saved verdict from the CL
 The same guides are included under `docs/` in the source distribution.
 
 - [Worked diffusion example with wall time, compute time, and mass conservation](https://github.com/ybchaabane/sciregress/blob/v0.1.0/examples/diffusion/README.md)
-- [LAMMPS case study: faster neighbor search, same dynamics](https://github.com/ybchaabane/sciregress/blob/v0.1.0/examples/lammps/README.md)
+- [LAMMPS neighbor-search case study](https://github.com/ybchaabane/sciregress/blob/v0.1.0/examples/lammps/README.md)
 - [MPI, OpenMP, GPU, compiler, and serial templates](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/templates.md)
 - [Statistical methodology and sample-size guidance](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/statistics.md)
 - [Choosing a tool for scientific benchmarking](https://github.com/ybchaabane/sciregress/blob/v0.1.0/docs/tool-selection.md)

@@ -62,7 +62,7 @@ set tolerances based on the solver's accuracy requirements.
 ## CPU and GPU backends
 
 Use a Linux machine with a supported OpenCL GPU and a working vendor ICD.
-Install the extra dependencies in the same environment as Sciregress:
+Install the extra dependencies in the same environment as Sciregress.
 
 ```sh
 python -m pip install '.[numpy]' pyopencl

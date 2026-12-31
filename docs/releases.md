@@ -6,7 +6,7 @@ same release. For example, Sciregress `0.1.0` corresponds to tag
 the files in its source archive. The default branch may describe newer
 behavior. [Changelog](../CHANGELOG.md)
 
-From a published release, install the version used by your project:
+Pin the release version used by your project.
 
 ```sh
 python -m pip install 'sciregress==0.1.0'
@@ -14,7 +14,7 @@ python -m sciregress --version
 ```
 
 GitHub releases provide the wheel, source archive, and a checksum file.
-Download all three files into the same directory and verify the downloads:
+Download all three files into the same directory and verify the downloads.
 
 ```sh
 sha256sum -c SHA256SUMS

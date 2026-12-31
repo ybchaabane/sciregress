@@ -21,7 +21,8 @@ recorded runs.
 
 ## Reproduce the outcomes
 
-From a checkout or unpacked source archive with Sciregress installed:
+Run these commands from a checkout or unpacked source archive with
+Sciregress installed.
 
 ```sh
 gallery="$(mktemp -d)"
@@ -39,8 +40,8 @@ comparison fails. The mass check independently finds that the candidate
 lost the entire unit pulse. See the [diffusion example](../examples/diffusion/README.md)
 for a second failure mode where both files match but the invariant fails.
 
-To redraw the figure from the recorded data without taking new
-measurements, install Matplotlib in an optional environment and run:
+Install Matplotlib in an optional environment to redraw the figure from the
+recorded data.
 
 ```sh
 python -m pip install 'matplotlib==3.11.2'
@@ -56,7 +57,7 @@ how to interpret those results.
 ## Execution error, exit 3
 
 An unfinished execution still saves the evidence it has. This illustrative
-excerpt shows the timeout shape:
+excerpt shows the timeout and the path to its logs.
 
 ```text
 Verdict — error
