@@ -116,8 +116,8 @@ def render(report: dict) -> str:
         location = details.get("path", mode)
         if name is not None:
             location = f"{name} ({location})"
-        if "array" in details:
-            location += f" ({details['array']})"
+        if member := details.get("array", details.get("dataset")):
+            location += f" ({member})"
         lines += [
             f"{'Output check error' if pair['status'] == 'error' else 'First failing output check'} "
             f"— timed pair {pair['pair']}, {location}: {details.get('status', pair['status'])}",

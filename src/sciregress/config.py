@@ -45,6 +45,7 @@ class Comparison:
     atol: float = 0.0
     rtol: float = 0.0
     allow_matching_nan: bool = False
+    datasets: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -207,6 +208,7 @@ def _comparison(value: object) -> Comparison:
         "exact": {"paths"},
         "npz": {"paths", "atol", "rtol", "allow_matching_nan"},
         "external": {"argv"},
+        "hdf5": {"path", "datasets", "atol", "rtol", "allow_matching_nan"},
     }
     if not isinstance(value, dict) or not isinstance(value.get("mode"), str):
         raise ConfigError("comparison.mode is required; use 'none' for timing only")
@@ -219,9 +221,8 @@ def _comparison(value: object) -> Comparison:
     if mode == "none":
         return Comparison(mode)
 
-    paths = tuple(
-        Path(item) for item in _strings(table.get("paths"), "comparison.paths")
-    )
+    raw_paths = [table.get("path")] if mode == "hdf5" else table.get("paths")
+    paths = tuple(Path(item) for item in _strings(raw_paths, "comparison output paths"))
     if any(
         path.is_absolute() or path == Path(".") or ".." in path.parts for path in paths
     ):
@@ -232,16 +233,28 @@ def _comparison(value: object) -> Comparison:
         raise ConfigError("comparison.paths contains a duplicate file")
     if mode == "exact":
         return Comparison(mode, paths=paths)
-    if any(path.suffix != ".npz" for path in paths):
+    if mode == "npz" and any(path.suffix != ".npz" for path in paths):
         raise ConfigError("comparison.paths must have the .npz suffix in npz mode")
     if type(table.get("allow_matching_nan", False)) is not bool:
         raise ConfigError("comparison.allow_matching_nan must be a boolean")
+    datasets = ()
+    if mode == "hdf5":
+        datasets = _strings(table.get("datasets"), "comparison.datasets")
+        if len(set(datasets)) != len(datasets) or any(
+            not name.startswith("/")
+            or any(part in {"", ".", ".."} for part in name[1:].split("/"))
+            for name in datasets
+        ):
+            raise ConfigError(
+                "comparison.datasets must contain unique absolute HDF5 dataset paths"
+            )
     return Comparison(
         mode,
         paths=paths,
         atol=_number(table.get("atol"), "comparison.atol"),
         rtol=_number(table.get("rtol"), "comparison.rtol"),
         allow_matching_nan=table.get("allow_matching_nan", False),
+        datasets=datasets,
     )
 
 

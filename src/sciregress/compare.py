@@ -7,6 +7,8 @@ from zipfile import BadZipFile
 
 from .config import Comparison, ConfigError
 from .execution import execute
+from .hdf5 import compare_hdf5
+from .numeric import compare_array
 
 
 @dataclass(frozen=True)
@@ -18,6 +20,8 @@ class Check:
 def check_available(policy: Comparison) -> None:
     if policy.mode == "npz" and find_spec("numpy") is None:
         raise ConfigError("npz comparison requires the sciregress[numpy] extra")
+    if policy.mode == "hdf5" and find_spec("h5py") is None:
+        raise ConfigError("hdf5 comparison requires the sciregress[hdf5] extra")
 
 
 def _output(directory: Path, path: Path) -> Path:
@@ -59,69 +63,9 @@ def _npz(reference: Path, candidate: Path, policy: Comparison) -> list[dict]:
                     "candidate" if key in reference_keys else "reference"
                 )
             else:
-                detail.update(_array(left[key], right[key], policy, np))
+                detail.update(compare_array(left[key], right[key], policy, np))
             details.append(detail)
     return details
-
-
-def _array(left, right, policy: Comparison, np) -> dict:
-    if left.shape != right.shape:
-        return {
-            "status": "shape_mismatch",
-            "reference": left.shape,
-            "candidate": right.shape,
-        }
-    if left.dtype != right.dtype:
-        return {
-            "status": "dtype_mismatch",
-            "reference": str(left.dtype),
-            "candidate": str(right.dtype),
-        }
-    if left.dtype.kind in "biu":
-        mismatches = int(np.count_nonzero(left != right))
-        return {
-            "status": "different" if mismatches else "match",
-            "mismatches": mismatches,
-        }
-    if left.dtype.kind not in "fc":
-        return {"status": "unsupported_dtype", "dtype": str(left.dtype)}
-
-    left_nan, right_nan = np.isnan(left), np.isnan(right)
-    if np.isinf(left).any() or np.isinf(right).any():
-        return {"status": "nonfinite"}
-    masked = int(np.count_nonzero(left_nan))
-    if not np.array_equal(left_nan, right_nan):
-        return {"status": "mask_mismatch"}
-    if masked and not policy.allow_matching_nan:
-        return {"status": "nonfinite"}
-
-    working_type = np.clongdouble if left.dtype.kind == "c" else np.longdouble
-    reference = left[~left_nan].astype(working_type, copy=False)
-    candidate = right[~right_nan].astype(working_type, copy=False)
-    with np.errstate(over="ignore", under="ignore", invalid="ignore"):
-        delta = np.abs(candidate - reference)
-        tolerance = policy.atol + policy.rtol * np.abs(reference)
-        close = delta <= tolerance
-        largest = float(np.max(delta, initial=0))
-        overflow = ~np.isfinite(delta) | ~np.isfinite(tolerance)
-        if overflow.any():
-            old, new = reference[overflow], candidate[overflow]
-            # Scale the components only when direct arithmetic left the finite range.
-            scale = np.maximum.reduce(
-                (np.abs(old.real), np.abs(new.real), np.abs(old.imag), np.abs(new.imag))
-            )
-            scale = np.maximum(scale, max(policy.atol, 1))
-            old, new = old / scale, new / scale
-            close[overflow] = np.abs(
-                new - old
-            ) <= policy.atol / scale + policy.rtol * np.abs(old)
-        mismatches = int(np.count_nonzero(~close))
-    return {
-        "status": "different" if mismatches else "match",
-        "mismatches": mismatches,
-        "masked": masked,
-        "max_absolute_error": largest if np.isfinite(largest) else None,
-    }
 
 
 def compare(
@@ -156,6 +100,34 @@ def compare(
             else "error"
         )
         return Check(verdict, [{"status": result.status, "detail": result.detail}])
+
+    if policy.mode == "hdf5":
+        (path,) = policy.paths
+        try:
+            left, right = (
+                _output(directory, path) for directory in (reference, candidate)
+            )
+            details = compare_hdf5(left, right, policy)
+        except (ImportError, OSError, RuntimeError, TypeError, ValueError) as error:
+            return Check(
+                "error",
+                [
+                    {
+                        "path": path.as_posix(),
+                        "status": "unreadable_output",
+                        "detail": str(error),
+                    }
+                ],
+            )
+        statuses = {detail["status"] for detail in details}
+        status = "match"
+        if "unreadable_dataset" in statuses:
+            status = "error"
+        elif statuses != {"match"}:
+            status = "mismatch"
+        return Check(
+            status, [{"path": path.as_posix(), **detail} for detail in details]
+        )
 
     details = []
     for path in policy.paths:

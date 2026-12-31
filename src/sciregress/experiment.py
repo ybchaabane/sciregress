@@ -172,7 +172,10 @@ def validate_config(config_path: str | Path) -> Config:
 
 
 def _comparison_policy(policy: Comparison) -> dict:
-    return {**asdict(policy), "paths": [path.as_posix() for path in policy.paths]}
+    fields = {**asdict(policy), "paths": [path.as_posix() for path in policy.paths]}
+    if not policy.datasets:
+        del fields["datasets"]
+    return fields
 
 
 def _comparison_report(config: Config) -> dict:

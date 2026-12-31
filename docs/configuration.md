@@ -75,6 +75,34 @@ after the current pair. External validator logs are saved under
 `named`, `comparison.checks` maps names to policies, and each
 `comparison.pairs` entry contains a `checks` map of individual outcomes.
 
+## HDF5 datasets
+
+Install the `sciregress[hdf5]` extra and select dataset paths explicitly
+in a completed HDF5 output file:
+
+```toml
+[[comparison.check]]
+name = "fields"
+mode = "hdf5"
+path = "results.h5"
+datasets = ["/fields/electric", "/step"]
+atol = 1e-10
+rtol = 1e-6
+```
+
+HDF5 mode compares named numeric scalars and arrays in bounded selections.
+It checks matching shapes and logical dtypes, and uses the same tolerance
+and NaN policy as NPZ. Storage layout, compression, byte order, attributes
+and unselected datasets do not participate. It reports the first failing
+slice and aggregate element mismatch counts for numeric differences.
+
+A missing selected dataset or a shape, dtype or value difference is a
+mismatch. An unreadable file or dataset is an operational error. Empty
+datasets, unsupported dtypes, soft and external links, and virtual or
+externally stored datasets are unsupported. Use a named external validator
+if the comparison depends on application metadata or an unsupported
+layout.
+
 ## Application metrics and explicit gates
 
 Each arm may set one metric source. The runner reads or extracts metrics
