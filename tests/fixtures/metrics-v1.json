@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "metrics": {
+    "setup": {"value": 0.28, "unit": "s"},
+    "compute": {"value": 1.87, "unit": "s", "description": "Maximum rank duration of the solver loop"},
+    "shutdown": {"value": 0, "unit": "s"}
+  }
+}
