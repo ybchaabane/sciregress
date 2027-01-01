@@ -83,6 +83,25 @@ def test_npz_checks_structure_and_does_not_allow_object_arrays(compare_pair):
     assert run(policy).details[0]["status"] == "unreadable_output"
 
 
+def test_npz_compares_logical_values_across_byte_order(compare_pair):
+    np = pytest.importorskip("numpy")
+    reference, candidate, run = compare_pair
+    values = [1.0, 2.0, 3.0]
+    np.savez(reference / "result.npz", field=np.asarray(values, dtype="<f8"))
+    np.savez(candidate / "result.npz", field=np.asarray(values, dtype=">f8"))
+    paths = (Path("result.npz"),)
+
+    assert run(Comparison("npz", paths, atol=0, rtol=0)).status == "match"
+    np.savez(candidate / "result.npz", field=np.asarray([1.0, 2.0, 4.0], dtype=">f8"))
+    result = run(Comparison("npz", paths, atol=0, rtol=0))
+    assert result.status == "mismatch"
+    assert result.details[0]["status"] == "different"
+    np.savez(candidate / "result.npz", field=np.asarray(values, dtype=">f4"))
+    result = run(Comparison("npz", paths, atol=0, rtol=0))
+    assert result.status == "mismatch"
+    assert result.details[0]["status"] == "dtype_mismatch"
+
+
 def test_npz_compares_extreme_finite_values_without_overflow(compare_pair):
     np = pytest.importorskip("numpy")
     reference, candidate, run = compare_pair

@@ -55,7 +55,8 @@ readers have separate configuration examples on this page:
 - `npz` requires `paths` to name NumPy archives, and explicit nonnegative
   `atol` and `rtol`. Install `sciregress[numpy]` for this mode. Floating and
   complex values use `abs(candidate - reference) <= atol + rtol * abs(reference)`.
-  Keys, shapes and dtypes must agree. Integer and Boolean values compare
+  Keys, shapes and logical dtypes must agree. Byte order does not
+  participate. Integer and Boolean values compare
   exactly. Infinities fail and NaNs require matching masks and
   `allow_matching_nan = true`. Choose absolute tolerance in the units of
   the data, especially near zero.
@@ -349,7 +350,8 @@ size, and the two families of Holm-adjusted tests.
 Python entry points are `sciregress.run(config_path, output_root=...)`, which
 returns the report, directory and exit code through its result object, and
 `sciregress.read_report(run_dir)`, which returns a decoded report. Report v1
-may gain optional fields. Consumers should permit unknown keys.
+may gain optional fields. Consumers should permit unknown keys. Duplicate
+JSON keys are rejected.
 
 The following excerpt shows the significant result fields. The complete JSON
 also includes the experiment plan, commands and policy. Attempt durations

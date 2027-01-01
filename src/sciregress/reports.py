@@ -11,6 +11,15 @@ from .timing import ALPHA
 VERSION = 1
 
 
+def _unique_object(items: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
 EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 2, "error": 3}
 ATTEMPT_STATUSES = {
     "ok",
@@ -151,7 +160,7 @@ def read_report(run_dir: str | Path) -> dict:
     path = Path(run_dir) / "report.json"
     try:
         with path.open(encoding="utf-8") as stream:
-            report = json.load(stream)
+            report = json.load(stream, object_pairs_hook=_unique_object)
         if _field(report, "schema_version", (int,), "report") != VERSION:
             raise ValueError("unsupported report schema")
         _validate_report(report)
@@ -309,11 +318,16 @@ def render(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _publish(path: Path, contents: str) -> None:
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(contents, encoding="utf-8")
+    temporary.replace(path)
+
+
 def save(run_dir: Path, report: dict) -> None:
-    """Publish the JSON with an atomic rename, including after a partial run."""
-    temporary = run_dir / ".report.json.tmp"
-    temporary.write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    """Publish the JSON and Markdown with atomic renames, including after a partial run."""
+    _publish(
+        run_dir / "report.json",
+        json.dumps(report, indent=2, allow_nan=False) + "\n",
     )
-    temporary.replace(run_dir / "report.json")
-    (run_dir / "summary.md").write_text(render(report), encoding="utf-8")
+    _publish(run_dir / "summary.md", render(report))

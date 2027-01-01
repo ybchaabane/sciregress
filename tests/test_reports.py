@@ -39,6 +39,18 @@ def test_report_exit_code_and_unknown_keys(tmp_path, capsys):
     assert main(["report", str(tmp_path)]) == 0
 
 
+def test_report_rejects_duplicate_json_keys(tmp_path, capsys):
+    fixture = Path(__file__).parent / "fixtures" / "report-v1" / "report.json"
+    payload = fixture.read_text().rstrip()
+    assert payload.endswith("}")
+    (tmp_path / "report.json").write_text(payload[:-1] + ',\n  "status": "passed"\n}\n')
+
+    assert main(["report", str(tmp_path), "--exit-code"]) == 3
+    error = capsys.readouterr().err
+    assert "duplicate JSON key 'status'" in error
+    assert "Traceback" not in error
+
+
 def test_invalid_report_reports_its_path_and_field(tmp_path, capsys):
     path = tmp_path / "report.json"
     for payload, expected in (

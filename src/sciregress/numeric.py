@@ -12,7 +12,7 @@ def compare_array(left, right, policy: Comparison, np) -> dict:
             "reference": left.shape,
             "candidate": right.shape,
         }
-    if left.dtype != right.dtype:
+    if left.dtype.newbyteorder("=") != right.dtype.newbyteorder("="):
         return {
             "status": "dtype_mismatch",
             "reference": str(left.dtype),
