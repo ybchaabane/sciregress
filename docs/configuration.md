@@ -350,7 +350,8 @@ size, and the two families of Holm-adjusted tests.
 Python entry points are `sciregress.run(config_path, output_root=...)`, which
 returns the report, directory and exit code through its result object, and
 `sciregress.read_report(run_dir)`, which returns a decoded report. Report v1
-may gain optional fields. Consumers should permit unknown keys.
+may gain optional fields. Consumers should permit unknown keys. Duplicate
+JSON keys are rejected.
 
 The following excerpt shows the significant result fields. The complete JSON
 also includes the experiment plan, commands and policy. Attempt durations

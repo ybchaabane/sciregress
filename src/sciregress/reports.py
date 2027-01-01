@@ -11,6 +11,15 @@ from .timing import ALPHA
 VERSION = 1
 
 
+def _unique_object(items: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
 EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 2, "error": 3}
 ATTEMPT_STATUSES = {
     "ok",
@@ -151,7 +160,7 @@ def read_report(run_dir: str | Path) -> dict:
     path = Path(run_dir) / "report.json"
     try:
         with path.open(encoding="utf-8") as stream:
-            report = json.load(stream)
+            report = json.load(stream, object_pairs_hook=_unique_object)
         if _field(report, "schema_version", (int,), "report") != VERSION:
             raise ValueError("unsupported report schema")
         _validate_report(report)
