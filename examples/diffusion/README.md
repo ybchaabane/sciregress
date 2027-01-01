@@ -14,10 +14,15 @@ sciregress run --strict examples/diffusion/experiment.toml
 ```
 
 Sciregress copies the same model input into each fresh work directory.
-Both implementations record their step-loop time in a JSON sidecar. The
-experiment gates this compute metric and whole-command wall time
-independently. The 20% budgets illustrate how to configure a gate.
-CPU load and process startup can affect the timing verdict on a shared host.
+Both implementations record a `compute` metric in a JSON sidecar. That
+timer covers field initialization and the subsequent updates, or the
+shortcut's zero fill. If one pass is shorter than the clock resolution,
+the example repeats the same work until the clock advances and stores the
+average measured duration. If the clock never advances, the example exits
+without writing a metric. The experiment gates this compute metric and
+whole-command wall time independently. The 20% budgets illustrate how to
+configure a gate. CPU load and process startup can affect the timing
+verdict on a shared host.
 
 Compact retention removes successful work directories after both checks
 finish. The reports retain metric values and the validator's mass log. To
@@ -43,8 +48,9 @@ implementation rejects this shortcut independently of the field comparison.
 The expected exit code is 1.
 
 In the recorded run, the legitimate shifted-neighbor implementation had
-a median candidate/reference wall-time ratio of 0.8711 and a compute ratio
-of 0.6354. Both field and mass checks passed in 12 of 12 pairs. The
+a median candidate/reference wall-time ratio of 0.8711. The compute ratio
+of 0.6354 is from that same run, when the timer covered only the step
+loop. Both field and mass checks passed in 12 of 12 pairs. The
 shortcut's wall-time ratio was 0.5512, and both of its output checks
 failed in every measured pair. See the [report gallery](../../docs/report-examples.md)
 for the measured samples and how to reproduce the figure.
