@@ -25,6 +25,33 @@ def candidate(field, alpha):
     ]
 
 
+def compute(implementation, model):
+    field = [0.0] * model["cells"]
+    field[len(field) // 2] = 1.0
+    if implementation == "shortcut":
+        # Deliberately wrong demonstration. A zero field cannot conserve the pulse.
+        return [0.0] * len(field)
+    update = reference if implementation == "reference" else candidate
+    for _ in range(model["steps"]):
+        field = update(field, model["diffusivity"])
+    return field
+
+
+def measure_compute(implementation, model):
+    """Repeat the timed phase until the clock advances, then average."""
+    started = perf_counter()
+    repeats = 0
+    field = None
+    while True:
+        field = compute(implementation, model)
+        repeats += 1
+        elapsed = perf_counter() - started
+        if elapsed > 0:
+            return field, elapsed / repeats
+        if repeats >= 1_000_000:
+            raise SystemExit("compute timing unavailable: the clock did not advance")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -32,22 +59,7 @@ def main():
     )
     args = parser.parse_args()
     model = json.loads(Path("inputs/model.json").read_text())
-    field = [0.0] * model["cells"]
-    field[len(field) // 2] = 1.0
-    update = reference if args.implementation == "reference" else candidate
-
-    started = perf_counter()
-    if args.implementation == "shortcut":
-        # Deliberately wrong demonstration. A zero field cannot conserve the pulse.
-        field = [0.0] * len(field)
-    else:
-        for _ in range(model["steps"]):
-            field = update(field, model["diffusivity"])
-    elapsed = perf_counter() - started
-    if elapsed <= 0:
-        # Metric gates require a positive duration. A zero clock reading is not a
-        # completed shortcut measurement and would turn the demo into exit 3.
-        elapsed = 1e-12
+    field, elapsed = measure_compute(args.implementation, model)
 
     Path("field.txt").write_text("".join(f"{value:.17g}\n" for value in field))
     Path("metrics.json").write_text(
