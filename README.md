@@ -26,24 +26,24 @@ flowchart LR
 
 ## Install
 
-Sciregress supports Linux and Python 3.11–3.14. Choose an interpreter in
-that range when creating the virtual environment.
+Sciregress supports Linux and Python 3.11–3.14. The worked stencil also
+needs a C compiler. If you already have the source tree, start with the
+virtual environment step from its root.
 
 ```sh
+git clone https://github.com/ybchaabane/sciregress.git
+cd sciregress
 python3.12 -m venv .venv
 . .venv/bin/activate
-```
-
-Install from a checkout or unpacked source archive with pip.
-
-```sh
 python -m pip install .
-python -m pip install '.[hdf5]'
+python -m sciregress --version
 ```
 
-The base package has no runtime dependencies. For a version available on
-PyPI, use `python -m pip install sciregress` or the extra-specific commands
-below.
+The base package has no runtime dependencies. To add a reader from the
+source tree, replace `.` with an extra such as `'.[hdf5]'` in the
+installation command. For published versions, use the following PyPI
+requirements. See the [release guide](docs/releases.md) to pin a version
+or verify a downloaded wheel.
 
 | Extra | Format | Install from PyPI |
 | --- | --- | --- |

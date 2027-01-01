@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FixedLocator, FuncFormatter
+from matplotlib.patches import Rectangle
 
 CASES = (
     (
@@ -64,63 +64,120 @@ def collect_reports(paths):
 
 def render(results, destination):
     plt.switch_backend("Agg")
-    plt.rcParams.update({"font.family": "DejaVu Sans", "axes.labelcolor": "#223046"})
-    fig, panels = plt.subplots(
-        2, 2, figsize=(11, 5.1), sharex=True, layout="constrained"
-    )
-    fig.patch.set_facecolor("#f6f7fb")
-    fig.suptitle(
-        "How to read a Sciregress verdict",
-        x=0.03,
-        ha="left",
-        fontsize=20,
-        fontweight="bold",
-    )
-    ticks = [0.25, 0.5, 1, 2, 4, 8, 16]
-    for ax, item in zip(panels.flat, results, strict=True):
-        timing = item["timing"]
-        normalized = [ratio / timing["threshold"] for ratio in timing["ratios"]]
-        ax.set_facecolor("#ffffff")
-        ax.set_title(item["title"], loc="left", fontweight="bold", color="#18243a")
+    fig, ax = plt.subplots(figsize=(11.5, 6.1))
+    fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
+    fig.patch.set_facecolor("#f4f6fb")
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_axis_off()
+
+    ink = "#16233b"
+    muted = "#4b5c75"
+    colors = ("#267772", "#8796a9", "#bd552f")
+    count_labels = ("below", "at", "above")
+    exits = {"passed": 0, "failed": 1, "inconclusive": 2}
+    timing_labels = {
+        "within_budget": "Timing within budget",
+        "regressed": "Timing regressed",
+        "inconclusive": "Timing unresolved",
+    }
+    output_labels = {
+        "match": "Matched",
+        "mismatch": "Mismatched",
+        "skipped": "Skipped",
+    }
+
+    def label(x, y, value, *, size=11, color=ink, weight="normal"):
         ax.text(
-            0.02,
-            0.84,
-            item["scenario"],
-            transform=ax.transAxes,
-            fontsize=9,
-            color="#364860",
+            x,
+            y,
+            value,
+            va="center",
+            color=color,
+            fontsize=size,
+            weight=weight,
+            fontfamily="DejaVu Sans",
         )
-        ax.set_xscale("log")
-        ax.set_xlim(0.24, 16)
-        ax.set_ylim(-0.2, 1)
-        ax.xaxis.set_major_locator(FixedLocator(ticks))
-        ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}×"))
-        ax.tick_params(axis="x", which="minor", length=0)
-        ax.set_yticks([])
-        ax.grid(axis="x", color="#dce3ee", linewidth=0.8)
-        ax.axvline(
-            1, ymin=0.25, ymax=0.73, color="#293b52", linewidth=1.2, linestyle="--"
-        )
-        for i, value in enumerate(normalized):
-            y = 0.22 + 0.42 * (i + 1) / (len(normalized) + 1)
-            marker, color = ("o", "#17687b") if value < 1 else ("^", "#9d3e13")
-            ax.scatter(
-                value,
-                y,
-                marker=marker,
-                c=color,
-                edgecolors="white",
-                linewidths=0.45,
-                s=44,
-                zorder=3,
+
+    label(0.052, 0.928, "Read a Sciregress verdict", size=27, weight="bold")
+    label(
+        0.052,
+        0.861,
+        "A faster run can still fail a scientific output check.",
+        size=13,
+        color=muted,
+    )
+    label(0.052, 0.771, "RUN OUTCOME", size=10, color=muted, weight="bold")
+    label(0.389, 0.771, "WALL-TIME EVIDENCE", size=10, color=muted, weight="bold")
+    label(0.746, 0.771, "NUMERICAL OUTPUT", size=10, color=muted, weight="bold")
+
+    for index, item in enumerate(results):
+        timing = item["timing"]
+        top = 0.728 - index * 0.146
+        bottom = top - 0.131
+        ax.add_patch(
+            Rectangle(
+                (0.036, bottom),
+                0.928,
+                0.131,
+                facecolor="white",
+                edgecolor="#dce4ef",
+                linewidth=0.9,
             )
-        text = f"Outputs {item['comparison']}   ·   {timing['below']} below / {timing['on_boundary']} at / {timing['above']} above"
-        ax.text(0.02, 0.13, text, transform=ax.transAxes, fontsize=9, color="#273950")
-        for spine in ax.spines.values():
-            spine.set_color("#dce3ee")
-    fig.supxlabel(
-        "Each marker is one pair · wall-time ratio divided by its budget boundary",
-        fontsize=10,
+        )
+        outcome = f"{item['title']} · exit {exits[item['status']]}"
+        label(0.052, top - 0.039, outcome, size=15, weight="bold")
+        label(0.052, top - 0.086, item["scenario"], size=10.5, color=muted)
+        label(
+            0.746,
+            top - 0.060,
+            output_labels[item["comparison"]],
+            size=15,
+            weight="bold",
+        )
+
+        label(
+            0.389,
+            top - 0.028,
+            timing_labels[timing["status"]],
+            size=11.5,
+            weight="bold",
+        )
+        counts = (timing["below"], timing["on_boundary"], timing["above"])
+        total = sum(counts)
+        position = 0.389
+        for count, color in zip(counts, colors, strict=True):
+            width = 0.293 * count / total
+            if width:
+                ax.add_patch(
+                    Rectangle((position, top - 0.073), width, 0.021, facecolor=color)
+                )
+            position += width
+        label(
+            0.389,
+            top - 0.101,
+            "   ·   ".join(
+                f"{count} {side}"
+                for count, side in zip(counts, count_labels, strict=True)
+            ),
+            size=10,
+            color=muted,
+        )
+
+    for x, color, name in zip((0.052, 0.246, 0.425), colors, count_labels, strict=True):
+        ax.add_patch(Rectangle((x, 0.097), 0.012, 0.018, facecolor=color))
+        label(
+            x + 0.02,
+            0.106,
+            f"{name.capitalize()} the budget boundary",
+            size=9.5,
+            color=muted,
+        )
+    label(
+        0.052,
+        0.05,
+        "Bars show the share of measured pairs on each side of that run's budget boundary.",
+        size=10,
+        color=muted,
     )
     fig.savefig(destination, dpi=150, metadata={"Title": "Sciregress report outcomes"})
     plt.close(fig)

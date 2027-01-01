@@ -35,14 +35,31 @@ command arguments. [GitHub Actions workflow artifacts](https://docs.github.com/e
 
 ## Replay a saved verdict
 
-With Sciregress installed, run the following loop from the unpacked
-`sciregress-evidence` directory.
+With Sciregress installed, run the following from the unpacked
+`sciregress-evidence` directory. It accepts a report at the root or reports
+in immediate subdirectories. It prints each summary and preserves the
+most severe verdict across the artifact. Operational errors take
+precedence over regressions or mismatches, followed by inconclusive timing.
 
 ```sh
-for report in */report.json; do
+found=0
+verdict=0
+for report in report.json */report.json; do
   test -f "$report" || continue
-  sciregress report "${report%/report.json}" --exit-code
+  found=1
+  rc=0
+  sciregress report "$(dirname "$report")" --exit-code || rc=$?
+  case "$rc:$verdict" in
+    0:*|*:3|2:1|2:2) ;;
+    1:*|2:0) verdict="$rc" ;;
+    *) verdict=3 ;;
+  esac
 done
+if [ "$found" -eq 0 ]; then
+  echo "No report.json files found." >&2
+  exit 3
+fi
+exit "$verdict"
 ```
 
 In a CI step with a single saved run, call
