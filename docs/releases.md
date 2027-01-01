@@ -6,12 +6,16 @@ same release. For example, Sciregress `0.1.0` corresponds to tag
 the files in its source archive. The default branch may describe newer
 behavior. [Changelog](../CHANGELOG.md)
 
-Pin the release version used by your project.
+For versions already available on PyPI, pin the version used by your project.
 
 ```sh
 python -m pip install 'sciregress==0.1.0'
 python -m sciregress --version
 ```
+
+For an unpublished version, install the checkout or unpacked source archive
+with `python -m pip install .`. The [quickstart](../README.md#install)
+shows how to set up a local environment.
 
 GitHub releases provide the wheel, source archive, and a checksum file.
 Download all three files into the same directory and verify the downloads.

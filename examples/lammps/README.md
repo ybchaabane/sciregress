@@ -6,7 +6,9 @@ thread. The reference builds its neighbor list with `nsq`. The candidate
 uses the spatially binned `bin` algorithm. The cutoff, integrator,
 timestep, initial state, and random seed are identical. LAMMPS documents
 the different search costs and expects the two styles to give the same
-answers. [LAMMPS neighbor algorithms](https://docs.lammps.org/neighbor.html)
+answers. In Lennard-Jones units, `bin` is already the LAMMPS default.
+The deliberately selected `nsq` baseline makes this a controlled
+comparison between search algorithms. [LAMMPS neighbor algorithms](https://docs.lammps.org/neighbor.html)
 
 ## Reproduce the comparison
 
