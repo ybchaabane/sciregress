@@ -44,6 +44,8 @@ def test_replays_saved_output_mismatch_through_cli(tmp_path, capsys):
     assert sum(item["phase"] == "warmup" for item in report["attempts"]) == 2
     assert (directory / "timed/1/candidate/work/result").read_text() == "wrong"
     summary = (directory / "summary.md").read_text()
+    assert not (directory / ".summary.md.tmp").exists()
+    assert not (directory / ".report.json.tmp").exists()
     assert "Measured pairs completed — 5/5" in summary
     assert "Warm-up (excluded from verdict) pairs completed — 1/1" in summary
     assert "timed pair 1, result: different" in summary

@@ -318,11 +318,16 @@ def render(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _publish(path: Path, contents: str) -> None:
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(contents, encoding="utf-8")
+    temporary.replace(path)
+
+
 def save(run_dir: Path, report: dict) -> None:
-    """Publish the JSON with an atomic rename, including after a partial run."""
-    temporary = run_dir / ".report.json.tmp"
-    temporary.write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    """Publish the JSON and Markdown with atomic renames, including after a partial run."""
+    _publish(
+        run_dir / "report.json",
+        json.dumps(report, indent=2, allow_nan=False) + "\n",
     )
-    temporary.replace(run_dir / "report.json")
-    (run_dir / "summary.md").write_text(render(report), encoding="utf-8")
+    _publish(run_dir / "summary.md", render(report))

@@ -14,6 +14,7 @@
 - Save versioned JSON and Markdown reports, replay verdicts in CI, and use
   compact retention for successful work.
 - Reject duplicate keys when reopening a saved report.
+- Publish `summary.md` with an atomic rename, matching `report.json`.
 - Include serial and MPI stencil examples, a diffusion case with a mass
   check, and configuration, CI, cluster, and troubleshooting guides.
 - Demonstrate OpenMP, compiler, and OpenCL backend comparisons and include
