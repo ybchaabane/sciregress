@@ -9,6 +9,8 @@
 - Compare exact files and scientific data with optional readers for NPZ,
   HDF5, XDMF, ADIOS2 BP5, NetCDF, and MATLAB MAT. Combine named checks and
   independent validators for scientific invariants.
+- Compare NPZ arrays by logical dtype so opposite byte orders with the same
+  values match.
 - Save versioned JSON and Markdown reports, replay verdicts in CI, and use
   compact retention for successful work.
 - Include serial and MPI stencil examples, a diffusion case with a mass

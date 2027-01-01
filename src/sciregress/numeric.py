@@ -12,12 +12,16 @@ def compare_array(left, right, policy: Comparison, np) -> dict:
             "reference": left.shape,
             "candidate": right.shape,
         }
-    if left.dtype != right.dtype:
+    left_dtype = left.dtype.newbyteorder("=")
+    right_dtype = right.dtype.newbyteorder("=")
+    if left_dtype != right_dtype:
         return {
             "status": "dtype_mismatch",
             "reference": str(left.dtype),
             "candidate": str(right.dtype),
         }
+    left = np.asarray(left, dtype=left_dtype)
+    right = np.asarray(right, dtype=right_dtype)
     if left.dtype.kind in "biu":
         mismatches = int(np.count_nonzero(left != right))
         return {

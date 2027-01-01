@@ -55,7 +55,8 @@ readers have separate configuration examples on this page:
 - `npz` requires `paths` to name NumPy archives, and explicit nonnegative
   `atol` and `rtol`. Install `sciregress[numpy]` for this mode. Floating and
   complex values use `abs(candidate - reference) <= atol + rtol * abs(reference)`.
-  Keys, shapes and dtypes must agree. Integer and Boolean values compare
+  Keys, shapes and logical dtypes must agree. Byte order does not
+  participate. Integer and Boolean values compare
   exactly. Infinities fail and NaNs require matching masks and
   `allow_matching_nan = true`. Choose absolute tolerance in the units of
   the data, especially near zero.
