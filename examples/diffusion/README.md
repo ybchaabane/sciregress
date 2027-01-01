@@ -10,7 +10,7 @@ From the source distribution or checkout, with Sciregress installed:
 
 ```sh
 sciregress validate --strict examples/diffusion/experiment.toml
-sciregress run examples/diffusion/experiment.toml
+sciregress run --strict examples/diffusion/experiment.toml
 ```
 
 Sciregress copies the same model input into each fresh work directory.

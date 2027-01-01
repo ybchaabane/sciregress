@@ -17,5 +17,8 @@
 - Publish `summary.md` with an atomic rename, matching `report.json`.
 - Include serial and MPI stencil examples, a diffusion case with a mass
   check, and configuration, CI, cluster, and troubleshooting guides.
+- Record a positive compute duration in the diffusion example when the
+  clock reading is zero.
+- Use `--strict` in the diffusion and Slurm example commands.
 - Demonstrate OpenMP, compiler, and OpenCL backend comparisons and include
   a reproducible LAMMPS case study, visual report gallery, and methodology guide.

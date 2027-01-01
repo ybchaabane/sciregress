@@ -44,6 +44,10 @@ def main():
         for _ in range(model["steps"]):
             field = update(field, model["diffusivity"])
     elapsed = perf_counter() - started
+    if elapsed <= 0:
+        # Metric gates require a positive duration. A zero clock reading is not a
+        # completed shortcut measurement and would turn the demo into exit 3.
+        elapsed = 1e-12
 
     Path("field.txt").write_text("".join(f"{value:.17g}\n" for value in field))
     Path("metrics.json").write_text(

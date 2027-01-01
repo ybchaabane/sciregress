@@ -43,8 +43,8 @@ environment. The application launchers inside the TOML launch the MPI ranks.
 
 set -euo pipefail
 # Load your site MPI modules and activate the Sciregress environment here.
-sciregress validate experiment.toml
-exec sciregress run experiment.toml --output "${SLURM_SUBMIT_DIR}/sciregress-runs"
+sciregress validate --strict experiment.toml
+exec sciregress run --strict experiment.toml --output "${SLURM_SUBMIT_DIR}/sciregress-runs"
 ```
 
 Choose a run directory on a filesystem that all participating ranks can
